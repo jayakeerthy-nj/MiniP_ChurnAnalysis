@@ -48,6 +48,7 @@ export const Simulator = () => {
     } catch (err) {
       console.error("Simulation error:", err);
       setError(
+        err.response?.data?.error ||
         err.response?.data?.message ||
         "Unable to compute live ML simulation against FastAPI service. Ensure ML service is running."
       );
@@ -56,9 +57,11 @@ export const Simulator = () => {
     }
   };
 
-  const delta = result
-    ? (result.simulatedChurnProb - result.baselineChurnProb) * 100
-    : 0;
+  const origProb = result ? (result.originalChurnProbability ?? result.baselineChurnProb ?? 0) : 0;
+  const simProb = result ? (result.simulatedChurnProbability ?? result.simulatedChurnProb ?? 0) : 0;
+  const origRisk = result?.originalRiskLevel || result?.baselineRiskLevel || "LOW";
+  const simRisk = result?.simulatedRiskLevel || "LOW";
+  const delta = result ? (simProb - origProb) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -240,10 +243,10 @@ export const Simulator = () => {
                   <div className="bg-surface-subtle border border-border p-4 rounded-md">
                     <span className="text-[10px] text-muted uppercase block">Baseline Churn</span>
                     <div className="text-2xl font-extrabold text-neutral-300 mt-1">
-                      {formatPercent(result.baselineChurnProb * 100)}
+                      {`${(origProb * 100).toFixed(1)}%`}
                     </div>
                     <div className="mt-2">
-                      <CustomerRiskBadge level={result.baselineRiskLevel} />
+                      <CustomerRiskBadge level={origRisk} />
                     </div>
                   </div>
 
@@ -252,10 +255,10 @@ export const Simulator = () => {
                       Simulated Churn
                     </span>
                     <div className="text-2xl font-extrabold text-white mt-1">
-                      {formatPercent(result.simulatedChurnProb * 100)}
+                      {`${(simProb * 100).toFixed(1)}%`}
                     </div>
                     <div className="mt-2">
-                      <CustomerRiskBadge level={result.simulatedRiskLevel} />
+                      <CustomerRiskBadge level={simRisk} />
                     </div>
                   </div>
                 </div>
@@ -293,7 +296,7 @@ export const Simulator = () => {
                   <strong>Model Sensitivity Note: </strong>
                   {result.explanation ||
                     `Modifying digital usage to ${digitalPct}% and maintaining ${txPerMonth} monthly transactions produces a model-estimated churn probability of ${(
-                      result.simulatedChurnProb * 100
+                      simProb * 100
                     ).toFixed(1)}%. This reflects model sensitivity, not a causal guarantee.`}
                 </div>
               </div>

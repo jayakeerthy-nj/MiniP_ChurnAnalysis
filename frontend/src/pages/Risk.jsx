@@ -66,22 +66,25 @@ export const Risk = () => {
           subtitle="Churn vulnerability across generation bands"
         >
           <div className="space-y-3 font-mono text-xs">
-            {riskByAge.map((item, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-neutral-300">{item.cohort || item.ageBand}</span>
-                  <span className="font-bold text-white">
-                    {formatPercent(item.churnRate || item.avgChurnRate || 0)}
-                  </span>
+            {riskByAge.map((item, idx) => {
+              const rate = item.riskRate ?? item.churnRate ?? item.avgChurnRate ?? 0;
+              return (
+                <div key={idx} className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-300">{item.group || item.cohort || item.ageBand}</span>
+                    <span className="font-bold text-white">
+                      {formatPercent(rate)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
+                    <div
+                      className="h-full bg-primary rounded"
+                      style={{ width: `${Math.min(100, rate * 2.5)}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded"
-                    style={{ width: `${Math.min(100, (item.churnRate || 0) * 2.5)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
 
@@ -91,22 +94,26 @@ export const Risk = () => {
           subtitle="Account stickiness vs product holding count"
         >
           <div className="space-y-3 font-mono text-xs">
-            {riskByProducts.map((item, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-neutral-300">{item.products || item.productCount} Products</span>
-                  <span className="font-bold text-white">
-                    {formatPercent(item.churnRate || item.avgChurnRate || 0)}
-                  </span>
+            {riskByProducts.map((item, idx) => {
+              const rate = item.riskRate ?? item.churnRate ?? item.avgChurnRate ?? 0;
+              const label = item.products || (item.productCount !== undefined ? `${item.productCount} Products` : "Products");
+              return (
+                <div key={idx} className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-300">{label}</span>
+                    <span className="font-bold text-white">
+                      {formatPercent(rate)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
+                    <div
+                      className="h-full bg-amber-400 rounded"
+                      style={{ width: `${Math.min(100, rate * 2.5)}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
-                  <div
-                    className="h-full bg-amber-400 rounded"
-                    style={{ width: `${Math.min(100, (item.churnRate || 0) * 2.5)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
 
@@ -116,22 +123,25 @@ export const Risk = () => {
           subtitle="Online & mobile banking activity tiers"
         >
           <div className="space-y-3 font-mono text-xs">
-            {riskByDigitalUsage.map((item, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-neutral-300">{item.tier || item.usageLevel}</span>
-                  <span className="font-bold text-white">
-                    {formatPercent(item.churnRate || item.avgChurnRate || 0)}
-                  </span>
+            {riskByDigitalUsage.map((item, idx) => {
+              const rate = item.riskRate ?? item.churnRate ?? item.avgChurnRate ?? 0;
+              return (
+                <div key={idx} className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-300">{item.tier || item.usageLevel}</span>
+                    <span className="font-bold text-white">
+                      {formatPercent(rate)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-400 rounded"
+                      style={{ width: `${Math.min(100, rate * 2.5)}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-surface-subtle rounded overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-400 rounded"
-                    style={{ width: `${Math.min(100, (item.churnRate || 0) * 2.5)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       </div>

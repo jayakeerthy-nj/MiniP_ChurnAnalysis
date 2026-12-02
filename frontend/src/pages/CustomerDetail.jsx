@@ -209,9 +209,9 @@ export const CustomerDetail = () => {
         <div className="relative">
           <ModelSelector />
           {predicting && (
-            <div className="absolute right-4 top-3.5 flex items-center gap-2 text-xs font-mono text-primary bg-surface/90 px-2 py-1 rounded border border-primary/30 shadow">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
-              <span>Recalculating live inference...</span>
+            <div className="absolute right-4 top-3.5 flex items-center gap-2 text-xs font-mono text-zinc-200 bg-surface/90 px-2.5 py-1 rounded border border-border shadow">
+              <RefreshCw className="w-3 h-3 animate-spin text-zinc-300" />
+              <span>Recalculating inference...</span>
             </div>
           )}
         </div>

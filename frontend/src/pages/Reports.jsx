@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { reportApi } from "../services/api";
+import api, { reportApi } from "../services/api";
 import { PageHeader } from "../components/layout/PageHeader";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -31,15 +31,29 @@ export const Reports = () => {
     }
   };
 
-  const handleDownloadCsv = () => {
-    window.open(reportApi.getCsvExportUrl(), "_blank");
+  const handleDownloadCsv = async () => {
+    try {
+      const res = await api.get("/reports/export/csv", { responseType: "blob" });
+      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "Customer_Risk_Report.csv");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("CSV export failed:", err);
+      setError("Unable to export customer risk CSV.");
+    }
   };
 
   if (loading) {
     return <Loading message="Compiling Executive Compliance & Risk Dossier..." fullPage />;
   }
 
-  const metrics = report?.metrics || report?.summary || {};
+  const metrics = report?.kpis || report?.metrics || report?.summary || {};
 
   return (
     <div className="space-y-6">

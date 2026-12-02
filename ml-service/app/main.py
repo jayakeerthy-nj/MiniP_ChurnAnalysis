@@ -311,6 +311,14 @@ FEATURE_LABELS = {
 }
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return 1.0 if val else 0.0
+    return float(val)
+
+
 def get_risk_level(prob: float) -> str:
     """Classify risk level using calibrated thresholds."""
     if prob >= THRESHOLD_HIGH_CRIT:
@@ -344,7 +352,7 @@ def get_single_model_attribution(model_id: str, X_df: pd.DataFrame, raw_feat: di
     try:
         if model_id == "xgboost" or model_id == "bankshield_hybrid":
             if len(feature_cols) > 29:
-                orig_row = [float(raw_feat.get(c, 0)) for c in ORIGINAL_FEATURE_COLS]
+                orig_row = [_safe_float(raw_feat.get(c, 0)) for c in ORIGINAL_FEATURE_COLS]
                 X_shap = pd.DataFrame([orig_row], columns=ORIGINAL_FEATURE_COLS)
                 return shap_explainer.shap_values(X_shap)[0], ORIGINAL_FEATURE_COLS, orig_row
             else:
@@ -566,12 +574,7 @@ def predict_churn(payload: CustomerFeatureVector):
         if feature_pipeline and len(feature_cols) > 29:
             X = feature_pipeline.prepare_single(raw_feat)
         else:
-            row = []
-            for col in feature_cols:
-                val = raw_feat.get(col, 0)
-                if isinstance(val, bool):
-                    val = 1 if val else 0
-                row.append(float(val))
+            row = [_safe_float(raw_feat.get(col, 0)) for col in feature_cols]
             X = pd.DataFrame([row], columns=feature_cols)
 
         # Predict based on requested model or combination
@@ -632,12 +635,12 @@ def simulate_behavior(payload: SimulationRequest):
 
         def build_row(feat_dict):
             # Dynamic engagement score formula
-            tx_per_month = float(feat_dict.get("transactionsPerMonth", 0))
-            dig_pct = float(feat_dict.get("digitalUsagePercentage", 0))
-            num_prods = float(feat_dict.get("numberOfProducts", 1))
-            recency_days = float(feat_dict.get("daysSinceLastTransaction", 30))
-            unresolved = float(feat_dict.get("unresolvedComplaints", 0))
-            comp_90 = float(feat_dict.get("complaintsLast90Days", 0))
+            tx_per_month = _safe_float(feat_dict.get("transactionsPerMonth", 0))
+            dig_pct = _safe_float(feat_dict.get("digitalUsagePercentage", 0))
+            num_prods = _safe_float(feat_dict.get("numberOfProducts", 1), 1.0)
+            recency_days = _safe_float(feat_dict.get("daysSinceLastTransaction", 30), 30.0)
+            unresolved = _safe_float(feat_dict.get("unresolvedComplaints", 0))
+            comp_90 = _safe_float(feat_dict.get("complaintsLast90Days", 0))
 
             s_tx = min(25.0, (tx_per_month / 20.0) * 25.0)
             s_dig = (dig_pct / 100.0) * 25.0
@@ -649,12 +652,7 @@ def simulate_behavior(payload: SimulationRequest):
             if feature_pipeline and len(feature_cols) > 29:
                 return feature_pipeline.prepare_single(feat_dict)
             else:
-                r = []
-                for col in feature_cols:
-                    v = feat_dict.get(col, 0)
-                    if isinstance(v, bool):
-                        v = 1 if v else 0
-                    r.append(float(v))
+                r = [_safe_float(feat_dict.get(col, 0)) for col in feature_cols]
                 return pd.DataFrame([r], columns=feature_cols)
 
         X_orig = build_row(orig_raw)
@@ -720,8 +718,9 @@ def get_customer_segment(payload: CustomerFeatureVector):
             "numberOfProducts", "complaintCount", "digitalUsagePercentage",
             "income", "tenureMonths"
         ]
-        row = [float(raw_feat.get(c, 0)) for c in cluster_features]
-        X_scaled = cluster_scaler.transform([row])
+        row = [_safe_float(raw_feat.get(c, 0)) for c in cluster_features]
+        X_cluster = pd.DataFrame([row], columns=cluster_features)
+        X_scaled = cluster_scaler.transform(X_cluster)
         cluster_id = int(kmeans.predict(X_scaled)[0])
 
         matched = next((s for s in segments_info if s["clusterId"] == cluster_id), None)

@@ -26,7 +26,24 @@ export const Recommendations = () => {
       setLoading(true);
       setError(null);
       const res = await recommendationApi.getRecommendations();
-      setRecommendations(res.data.recommendations || []);
+      const raw = res.data.recommendations || [];
+      // Backend returns strategy groups with sampleCustomers; flatten into customer action rows
+      const flattened = raw.flatMap((item) => {
+        if (Array.isArray(item.sampleCustomers) && item.sampleCustomers.length > 0) {
+          return item.sampleCustomers.map((cust) => ({
+            customerId: cust.customerId,
+            customerName: cust.name || cust.customerId,
+            riskLevel: cust.predictedRiskLevel,
+            churnProbability: cust.predictedChurnProb,
+            primaryDriver: item.signals?.join(" • ") || item.category,
+            actionTitle: item.title,
+            actionDetail: item.action,
+            priority: item.priority
+          }));
+        }
+        return item.customerId ? [item] : [];
+      });
+      setRecommendations(flattened);
     } catch (err) {
       console.error("Failed to load recommendations:", err);
       setError("Unable to load retention recommendations.");
@@ -146,7 +163,7 @@ export const Recommendations = () => {
                     <td>
                       <span
                         className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${
-                          rec.priority === "URGENT" || rec.priority === "HIGH"
+                          rec.priority === "CRITICAL" || rec.priority === "URGENT" || rec.priority === "HIGH"
                             ? "bg-red-950/60 text-red-400 border-red-600/30"
                             : rec.priority === "MEDIUM"
                             ? "bg-amber-950/60 text-amber-400 border-amber-600/30"

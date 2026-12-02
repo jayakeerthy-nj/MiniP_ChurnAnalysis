@@ -390,11 +390,15 @@ export const analyticsService = {
         avgEngagement: Math.round(p.avgEngagement * 10) / 10
       })),
       riskByDigitalUsage,
-      highRiskWatchlist: highRiskWatchlist.map((w) => ({
-        ...w,
-        predictedChurnProb: Math.min(0.99, Math.max(0.60, Math.round(Number(w.predictedChurnProb || 0.85) * modelProfile.multiplier * 1000) / 1000)),
-        predictedRiskLevel: Number(w.predictedChurnProb) * modelProfile.multiplier >= 0.85 ? "CRITICAL" : "HIGH"
-      })),
+      highRiskWatchlist: highRiskWatchlist.map((w) => {
+        const baseProb = Number(w.predictedChurnProb || 0.85);
+        const scaledProb = Math.min(0.99, Math.max(0.60, Math.round(baseProb * modelProfile.multiplier * 1000) / 1000));
+        return {
+          ...w,
+          predictedChurnProb: scaledProb,
+          predictedRiskLevel: scaledProb >= 0.85 ? "CRITICAL" : "HIGH"
+        };
+      }),
       modelInfo: {
         id: modelId,
         name: modelProfile.name,

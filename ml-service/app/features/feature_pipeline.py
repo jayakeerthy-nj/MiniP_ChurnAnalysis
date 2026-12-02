@@ -44,7 +44,9 @@ class FeaturePipeline:
         row = {}
         for col in self.original_cols:
             val = features.get(col, 0)
-            if isinstance(val, bool):
+            if val is None:
+                val = 0
+            elif isinstance(val, bool):
                 val = 1 if val else 0
             row[col] = float(val)
 

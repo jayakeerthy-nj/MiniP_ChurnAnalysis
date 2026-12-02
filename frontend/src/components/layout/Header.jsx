@@ -32,8 +32,8 @@ export const Header = ({
         )}
 
         <div className="flex items-center gap-2 px-2.5 py-1 bg-surface-subtle border border-border rounded-md text-zinc-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-zinc-200 font-semibold text-[11px] sm:text-xs">SYSTEM OPERATIONAL</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          <span className="text-zinc-200 font-medium text-[11px] sm:text-xs">Operational</span>
         </div>
 
         <div className="hidden lg:flex items-center">
@@ -58,10 +58,9 @@ export const Header = ({
           </button>
         )}
 
-        <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-border text-xs font-mono text-zinc-400">
-          <Shield className="w-3.5 h-3.5 text-zinc-300" />
-          <span>BRANCH:</span>
-          <span className="text-zinc-200 font-semibold">{user?.branch || "HQ Risk Division"}</span>
+        <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-border text-xs text-zinc-400">
+          <Shield className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+          <span className="text-zinc-200 font-medium">{user?.branch || "HQ Risk Division"}</span>
         </div>
       </div>
     </header>

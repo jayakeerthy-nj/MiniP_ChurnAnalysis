@@ -16,16 +16,20 @@ def compute_behavioral_signals(features: Dict[str, Any]) -> Dict[str, Any]:
     """
     signals = []
 
-    tx_per_month = float(features.get("transactionsPerMonth", 0))
-    days_since_tx = float(features.get("daysSinceLastTransaction", 0))
-    tx_growth = float(features.get("transactionGrowthRate", 0))
-    digital_pct = float(features.get("digitalUsagePercentage", 0))
-    mobile_freq = float(features.get("mobileLoginFrequency", 0))
-    engagement = float(features.get("engagementScore", 0))
-    unresolved = float(features.get("unresolvedComplaints", 0))
-    balance = float(features.get("currentBalance", 0))
-    avg_balance = float(features.get("averageBalance", 0))
-    tenure = float(features.get("tenureMonths", 0))
+    def _num(key: str, default: float = 0.0) -> float:
+        val = features.get(key, default)
+        return float(default if val is None else val)
+
+    tx_per_month = _num("transactionsPerMonth")
+    days_since_tx = _num("daysSinceLastTransaction")
+    tx_growth = _num("transactionGrowthRate")
+    digital_pct = _num("digitalUsagePercentage")
+    mobile_freq = _num("mobileLoginFrequency")
+    engagement = _num("engagementScore")
+    unresolved = _num("unresolvedComplaints")
+    balance = _num("currentBalance")
+    avg_balance = _num("averageBalance")
+    tenure = _num("tenureMonths")
 
     # Transaction decline signal
     if tx_growth < -0.3:

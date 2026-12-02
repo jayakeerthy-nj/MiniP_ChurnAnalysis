@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { customerApi } from "../services/api";
 import { PageHeader } from "../components/layout/PageHeader";
 import { CustomerTable } from "../components/customers/CustomerTable";
@@ -18,11 +19,16 @@ import {
 } from "lucide-react";
 
 export const Customers = () => {
+  const [searchParams] = useSearchParams();
+  const initialRisk = searchParams.get("risk") || "ALL";
+  const initialSegment = searchParams.get("segment") || "ALL";
+
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
-  const [risk, setRisk] = useState("ALL");
+  const [risk, setRisk] = useState(initialRisk);
+  const [segment, setSegment] = useState(initialSegment);
   const [city, setCity] = useState("ALL");
   const [viewMode, setViewMode] = useState("table");
   const [page, setPage] = useState(1);
@@ -37,6 +43,7 @@ export const Customers = () => {
       const params = { page, limit: 12 };
       if (debouncedSearch) params.search = debouncedSearch;
       if (risk !== "ALL") params.risk = risk;
+      if (segment !== "ALL") params.segment = segment;
       if (city !== "ALL") params.city = city;
 
       const res = await customerApi.getCustomers(params);
@@ -48,7 +55,7 @@ export const Customers = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, risk, city]);
+  }, [page, debouncedSearch, risk, segment, city]);
 
   useEffect(() => {
     fetchCustomers();

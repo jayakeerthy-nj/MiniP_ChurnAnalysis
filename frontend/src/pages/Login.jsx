@@ -53,10 +53,7 @@ export const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white font-grotesk flex flex-col justify-center items-center px-4 py-12 select-none relative overflow-hidden">
-      {/* Ambient background glow matching Landing page */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-blue-900/15 via-transparent to-transparent blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-t from-amber-950/20 via-orange-950/10 to-transparent blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#09090b] text-white font-grotesk flex flex-col justify-center items-center px-4 py-12 select-none relative overflow-hidden">
 
       <div className="w-full max-w-md space-y-6 relative z-10">
         {/* Brand Header with prominent CmdLogo */}

@@ -85,7 +85,7 @@ export const Segments = () => {
                         churnRate > 0.3 ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
-                      {formatPercent(churnRate * (churnRate < 1 ? 100 : 1))}
+                      {formatPercent(churnRate)}
                     </span>
                   </div>
                   <div>

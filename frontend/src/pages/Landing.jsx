@@ -1,9 +1,15 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { CmdLogo } from "../components/common/CmdLogo";
 import { useAuth } from "../context/AuthContext";
-import { Dock } from "../components/ui/dock-two";
 import RadialOrbitalTimeline from "../components/ui/radial-orbital-timeline";
+import {
+  ScrollProgressBar,
+  ScrollReveal,
+  Perspective3DShowcase,
+  FloatingScrollNav
+} from "../components/motion/ScrollPrimitives";
 import {
   ShieldAlert,
   Activity,
@@ -12,136 +18,200 @@ import {
   Sparkles,
   PieChart,
   ArrowRight,
-  ChevronRight,
-  Lock,
-  BarChart3,
-  Home,
-  Layers,
-  FileSpreadsheet,
-  Settings,
-  LineChart,
-  Network
+  BarChart3
 } from "lucide-react";
+
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1];
 
 export const Landing = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
 
-  const dockItems = [
-    { icon: Home, label: "Home", onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) },
-    { icon: LineChart, label: "Risk Engine", onClick: () => document.getElementById("pipeline")?.scrollIntoView({ behavior: "smooth" }) },
-    { icon: Network, label: "Architecture", onClick: () => window.open("/architecture.html", "_blank") },
-    { icon: Layers, label: "Segmentation", onClick: () => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" }) },
-    { icon: Sliders, label: "Simulation", onClick: () => document.getElementById("simulation")?.scrollIntoView({ behavior: "smooth" }) },
-    { icon: FileSpreadsheet, label: "Reports", onClick: () => navigate("/reports") },
-    { icon: Settings, label: "Dashboard", onClick: () => navigate("/dashboard") }
+  const scrollTo = (id) => {
+    if (!id) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const floatingNavItems = [
+    { label: "Overview", sectionId: "overview", onClick: () => scrollTo("overview") },
+    { label: "Terminal", sectionId: "terminal", onClick: () => scrollTo("terminal") },
+    { label: "Pipeline", sectionId: "pipeline", onClick: () => scrollTo("pipeline") },
+    { label: "Capabilities", sectionId: "capabilities", onClick: () => scrollTo("capabilities") }
   ];
 
   const bankingPipelineTimelineData = [
     {
       id: 1,
       title: "Real-time Telemetry",
-      date: "Stage 01",
-      content: "Stream transaction logs, balance fluctuations, and service ticket frequencies through Kafka & FastAPI ingestion pipelines.",
+      date: "Stage 1",
+      content:
+        "Ingest transaction velocity, balance trajectories, and service ticket frequencies through FastAPI pipelines.",
       category: "Ingestion",
       icon: Cpu,
       relatedIds: [2],
       status: "completed",
-      energy: 98,
+      energy: 98
     },
     {
       id: 2,
-      title: "XGBoost Calibration",
-      date: "Stage 02",
-      content: "Isotonic regression calibrates raw tree probabilities to reflect true mathematical churn likelihoods across accounts.",
+      title: "Stacking Calibration",
+      date: "Stage 2",
+      content:
+        "XGBoost, CatBoost, and LightGBM base learners calibrated via Platt scaling for true churn probabilities.",
       category: "Classification",
       icon: ShieldAlert,
       relatedIds: [1, 3],
       status: "completed",
-      energy: 94,
+      energy: 94
     },
     {
       id: 3,
       title: "K-Means Clustering",
-      date: "Stage 03",
-      content: "Unsupervised clustering categorizes customers into 5 structural behavioral profiles (Dormant, Wealth, Active, Friction).",
+      date: "Stage 3",
+      content:
+        "Unsupervised clustering groups accounts into structural behavioral profiles across balance and channel usage.",
       category: "Segmentation",
       icon: PieChart,
       relatedIds: [2, 4],
       status: "in-progress",
-      energy: 88,
+      energy: 88
     },
     {
       id: 4,
       title: "SHAP Explainability",
-      date: "Stage 04",
-      content: "Decomposes risk drivers into auditable feature contributions (e.g., tenure drops, digital inactivity, credit utilization).",
+      date: "Stage 4",
+      content:
+        "Decomposes risk drivers into auditable feature contributions such as tenure drops and digital inactivity.",
       category: "Explainability",
       icon: Activity,
       relatedIds: [3, 5],
       status: "in-progress",
-      energy: 82,
+      energy: 82
     },
     {
       id: 5,
       title: "Counterfactuals",
-      date: "Stage 05",
-      content: "Interactive what-if simulations compute minimum parameter shifts required to flip accounts into safe retention thresholds.",
+      date: "Stage 5",
+      content:
+        "Interactive what-if simulations evaluate parameter shifts required to move accounts into safe retention tiers.",
       category: "Simulation",
       icon: Sliders,
       relatedIds: [4, 6],
       status: "completed",
-      energy: 90,
+      energy: 90
     },
     {
       id: 6,
-      title: "AI Action Briefs",
-      date: "Stage 06",
-      content: "Generative Gemini summaries formulate institutional retention playbooks, fee waiver recommendations, and relationship reviews.",
+      title: "Executive Briefs",
+      date: "Stage 6",
+      content:
+        "Structured retention playbooks, grievance recovery priorities, and relationship manager action queues.",
       category: "Synthesis",
       icon: Sparkles,
       relatedIds: [5],
       status: "in-progress",
-      energy: 75,
+      energy: 75
     }
   ];
 
-  return (
-    <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black font-grotesk overflow-x-hidden relative">
-      {/* Ambient background glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[450px] bg-gradient-to-b from-blue-900/15 via-transparent to-transparent blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[900px] h-[350px] bg-gradient-to-t from-neutral-900/40 via-transparent to-transparent blur-3xl pointer-events-none" />
+  const capabilities = [
+    {
+      icon: ShieldAlert,
+      title: "Calibrated risk scoring",
+      description:
+        "Stacking ensemble (XGBoost, CatBoost, LightGBM) calibrated with Platt scaling so probabilities map directly to observed attrition rates."
+    },
+    {
+      icon: Activity,
+      title: "SHAP driver attribution",
+      description:
+        "Every account score decomposes into positive risk drivers and protective factors for transparent credit and operations review."
+    },
+    {
+      icon: PieChart,
+      title: "Behavioral segmentation",
+      description:
+        "K-Means clustering groups retail and commercial accounts by transaction velocity, digital adoption, and balance stability."
+    },
+    {
+      icon: Sliders,
+      title: "What-if sensitivity simulator",
+      description:
+        "Test how changes in product holdings, digital engagement, or complaint resolution alter predicted churn probability."
+    },
+    {
+      icon: Sparkles,
+      title: "Relationship manager playbooks",
+      description:
+        "Prioritized retention queues pairing high-exposure accounts with concrete service recovery and cross-sell actions."
+    },
+    {
+      icon: BarChart3,
+      title: "Audit-ready reporting",
+      description:
+        "Role-based access control, immutable audit trails, and one-click CSV portfolio exports for risk committees."
+    }
+  ];
 
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-black/85 border-b border-neutral-800/80 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+  const shapPreviewDrivers = [
+    { label: "Engagement score", impact: -0.63, type: "protective" },
+    { label: "Unresolved complaints", impact: 0.58, type: "risk" },
+    { label: "Relationship tenure", impact: -0.49, type: "protective" },
+    { label: "Balance volatility", impact: 0.44, type: "risk" }
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#09090b] text-[#f4f4f5] selection:bg-white selection:text-black font-grotesk overflow-x-hidden relative">
+      <ScrollProgressBar />
+
+      {/* Quiet Top Navigation */}
+      <header className="sticky top-0 z-50 backdrop-blur-md bg-[#09090b]/85 border-b border-[#222226] px-6 py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
             <CmdLogo size="md" />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8 text-xs font-medium text-neutral-300 font-grotesk">
-            <a href="#pipeline" className="hover:text-white transition-colors duration-200">
-              Platform
-            </a>
-            <a href="#pipeline" className="hover:text-white transition-colors duration-200">
-              Risk Engine
-            </a>
-            <a href="#simulation" className="hover:text-white transition-colors duration-200">
-              Simulation
-            </a>
-            <a href="/architecture.html" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors duration-200">
+          <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-400">
+            <button
+              type="button"
+              onClick={() => scrollTo("terminal")}
+              className="hover:text-white transition-colors"
+            >
+              Terminal
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo("pipeline")}
+              className="hover:text-white transition-colors"
+            >
+              Pipeline
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo("capabilities")}
+              className="hover:text-white transition-colors"
+            >
+              Capabilities
+            </button>
+            <a
+              href="/architecture.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors"
+            >
               Architecture
             </a>
-            <Link to="/reports" className="hover:text-white transition-colors duration-200">
-              Documentation
-            </Link>
           </nav>
 
           <div className="flex items-center gap-4">
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
-                className="bg-white text-black hover:bg-neutral-200 transition-all font-semibold text-xs px-4 py-2 rounded-md shadow-md hover:shadow-lg font-grotesk flex items-center gap-1.5"
+                className="bg-white text-black hover:bg-zinc-200 transition-colors font-medium text-xs px-4 py-2 rounded-lg flex items-center gap-1.5"
               >
                 <span>Open Console</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -150,13 +220,13 @@ export const Landing = () => {
               <>
                 <Link
                   to="/login"
-                  className="text-xs font-semibold text-neutral-300 hover:text-white transition-colors px-2 py-1 font-grotesk tracking-wide"
+                  className="text-xs font-medium text-zinc-400 hover:text-white transition-colors px-2 py-1"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/login"
-                  className="bg-white text-black hover:bg-neutral-200 transition-all font-semibold text-xs px-4 py-2 rounded-md shadow-md hover:shadow-lg font-grotesk flex items-center gap-1.5"
+                  className="bg-white text-black hover:bg-zinc-200 transition-colors font-medium text-xs px-4 py-2 rounded-lg flex items-center gap-1.5"
                 >
                   <span>Get started</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -167,291 +237,298 @@ export const Landing = () => {
         </div>
       </header>
 
-      {/* ======================================================== */}
-      {/* 1. HERO SECTION WITH CALIBRATED RISK DECISION SYSTEM */}
-      {/* ======================================================== */}
-      <section className="pt-20 pb-20 px-4 text-center relative z-10 max-w-5xl mx-auto min-h-[580px] flex flex-col items-center justify-center">
-        {/* Foreground Content Stack */}
-        <div className="relative z-10 space-y-7 max-w-4xl mx-auto">
-          {/* Announcement Pill */}
-          <div className="flex justify-center">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-neutral-900/90 border border-neutral-800 text-xs text-neutral-300 hover:border-neutral-700 transition-colors shadow-lg backdrop-blur-lg font-grotesk cursor-pointer group">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="text-neutral-300 group-hover:text-white transition-colors">
-                Calibrated ML inference engine active
-              </span>
-              <Link
-                to="/login"
-                className="text-white hover:text-emerald-400 flex items-center font-medium ml-1 transition-colors"
-              >
-                <span>Read specs</span>
-                <ChevronRight className="w-3.5 h-3.5 ml-0.5 group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            </div>
-          </div>
+      {/* 1. HERO SECTION */}
+      <section
+        id="overview"
+        className="pt-20 pb-16 px-6 max-w-5xl mx-auto text-center"
+      >
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
+          className="space-y-6 max-w-3xl mx-auto"
+        >
+          <h1 className="text-4xl sm:text-5xl md:text-[60px] font-normal tracking-[-0.03em] text-white leading-[1.08]">
+            Closing the gap between churn prediction and retention strategy
+          </h1>
+          <p className="text-base sm:text-[17px] text-zinc-400 max-w-2xl mx-auto font-normal leading-relaxed">
+            Calibrated machine learning and explainable risk intelligence for institutional banking portfolios
+          </p>
 
-          {/* Hero Headline & Subtitle */}
-          <div className="space-y-4 max-w-3xl mx-auto">
-            <h1 className="text-4xl sm:text-6xl md:text-[68px] font-light tracking-tight text-white leading-[1.08] font-grotesk">
-              Closing the gap between churn prediction and retention strategy
-            </h1>
-            <p className="text-base sm:text-lg text-neutral-300 max-w-2xl mx-auto font-light leading-relaxed font-grotesk">
-              Calibrated machine learning and explainable risk intelligence for institutional banking portfolios.
-            </p>
-          </div>
-
-          {/* Primary Hero Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
               to={isAuthenticated ? "/dashboard" : "/login"}
-              className="w-full sm:w-auto bg-white text-black hover:bg-neutral-200 font-semibold text-sm px-8 py-3.5 rounded-lg shadow-xl hover:shadow-2xl transition-all duration-150 font-grotesk tracking-wide flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto bg-white text-black hover:bg-zinc-200 font-medium text-sm px-6 py-3 rounded-lg transition-colors flex items-center justify-center gap-2"
             >
-              <span>{isAuthenticated ? "Enter Terminal" : "Get started"}</span>
+              <span>{isAuthenticated ? "Enter Console" : "Get started"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               to="/dashboard"
-              className="w-full sm:w-auto bg-neutral-900/90 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 font-medium text-sm px-6 py-3.5 rounded-lg backdrop-blur-md transition-all font-grotesk flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              className="w-full sm:w-auto bg-[#131316] hover:bg-[#1a1a1f] text-zinc-200 border border-[#222226] font-medium text-sm px-6 py-3 rounded-lg transition-colors flex items-center justify-center"
             >
               <span>Explore Analytics Console</span>
             </Link>
           </div>
-
-          {/* Interactive Floating Dock Showcase */}
-          <div className="pt-2">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-400 font-mono mb-2">
-              Interactive Analytics Control Bar
-            </div>
-            <Dock items={dockItems} className="h-auto" />
-          </div>
-
-          {/* Security / Compliance Badges */}
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-6 text-xs text-neutral-400 font-grotesk">
-            <div className="flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-neutral-300" />
-              <span>256-Bit Encrypted Sessions</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" />
-              <span>XGBoost + SHAP Explainability</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-blue-400" />
-              <span>FastAPI Real-time Ingestion</span>
-            </div>
-          </div>
-        </div>
+        </motion.div>
       </section>
 
-      {/* ======================================================== */}
-      {/* 2. DEDICATED PIPELINE SHOWCASE & EXPLORATION */}
-      {/* ======================================================== */}
-      <section id="pipeline" className="max-w-6xl mx-auto px-4 py-16 relative z-10 font-grotesk border-t border-neutral-900">
-        <div className="text-center space-y-2 mb-10">
-          <h2 className="text-3xl sm:text-4xl font-light text-white tracking-tight">
-            6-Stage Telemetry & ML Calibration Pipeline
-          </h2>
-          <p className="text-sm text-neutral-300 max-w-2xl mx-auto font-light leading-relaxed">
-            Select any pipeline stage below to inspect real-time transaction ingestion, isotonic regression, and counterfactual simulation parameters.
-          </p>
-        </div>
-
-        {/* Orbital Timeline Frame */}
-        <div className="w-full max-w-5xl mx-auto h-[620px] rounded-2xl bg-neutral-950/80 border border-neutral-800 shadow-2xl overflow-hidden relative p-4 flex items-center justify-center">
-          <RadialOrbitalTimeline
-            timelineData={bankingPipelineTimelineData}
-            isHeroBackground={false}
-            radius={210}
-          />
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 3. SIMULATION PREVIEW SECTION */}
-      {/* ======================================================== */}
-      <section id="simulation" className="max-w-6xl mx-auto px-4 py-16 relative z-10 font-grotesk border-t border-neutral-900">
-        <div className="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden shadow-2xl">
-          {/* Mock Terminal Header */}
-          <div className="bg-neutral-900/90 border-b border-neutral-800 px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-neutral-700" />
-              <div className="w-3 h-3 rounded-full bg-neutral-700" />
-              <div className="w-3 h-3 rounded-full bg-neutral-700" />
+      {/* 2. 3D SCROLL-UNFOLDING TERMINAL PREVIEW */}
+      <section id="terminal" className="max-w-5xl mx-auto px-6 pb-24">
+        <Perspective3DShowcase>
+          <div className="rounded-2xl bg-[#121216] border border-[#222226] shadow-[0_32px_80px_rgba(0,0,0,0.75)] overflow-hidden">
+            {/* Terminal Top Bar */}
+            <div className="px-5 py-3 border-b border-[#222226] bg-[#141418] flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="font-mono text-zinc-300">BankShield-Hybrid</span>
+              </div>
+              <span className="font-mono text-[11px] text-zinc-500">
+                5-Fold Calibrated Stacking
+              </span>
             </div>
-            <div className="text-[11px] font-mono text-neutral-300 bg-black/60 px-4 py-1 rounded border border-neutral-800">
-              https://bank-analytics.internal/dashboard
-            </div>
-            <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>LIVE ML TELEMETRY ACTIVE</span>
+
+            {/* Inner Workspace Preview */}
+            <div className="p-6 sm:p-8 space-y-6">
+              {/* Top KPI Strip */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-[#18181c] border border-[#222226] p-4 rounded-xl">
+                  <div className="text-xs text-zinc-400">Portfolio attrition</div>
+                  <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
+                    18.4%
+                  </div>
+                  <div className="text-[11px] font-mono text-emerald-400 mt-1">
+                    -2.3% vs prior 30d
+                  </div>
+                </div>
+                <div className="bg-[#18181c] border border-[#222226] p-4 rounded-xl">
+                  <div className="text-xs text-zinc-400">Monitored deposits</div>
+                  <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
+                    ₹15.7 Cr
+                  </div>
+                  <div className="text-[11px] font-mono text-zinc-500 mt-1">
+                    1,200 active accounts
+                  </div>
+                </div>
+                <div className="bg-[#18181c] border border-[#222226] p-4 rounded-xl">
+                  <div className="text-xs text-zinc-400">Critical watchlist</div>
+                  <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
+                    218
+                  </div>
+                  <div className="text-[11px] font-mono text-red-400 mt-1">
+                    Priority RM outreach
+                  </div>
+                </div>
+                <div className="bg-[#18181c] border border-[#222226] p-4 rounded-xl">
+                  <div className="text-xs text-zinc-400">Holdout ROC-AUC</div>
+                  <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
+                    0.9980
+                  </div>
+                  <div className="text-[11px] font-mono text-zinc-500 mt-1">
+                    Brier score 0.0121
+                  </div>
+                </div>
+              </div>
+
+              {/* Asymmetric Split: SHAP Drivers + Priority Account */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 bg-[#18181c] border border-[#222226] rounded-xl p-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-200 font-medium">SHAP driver attribution</span>
+                    <span className="font-mono text-zinc-500 text-[11px]">Pearson / Log-odds</span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {shapPreviewDrivers.map((d) => {
+                      const isRisk = d.type === "risk";
+                      const widthPct = Math.min(100, Math.abs(d.impact) * 120);
+                      return (
+                        <div key={d.label} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-zinc-300">{d.label}</span>
+                            <span
+                              className={`font-mono tabular-nums ${
+                                isRisk ? "text-red-400" : "text-emerald-400"
+                              }`}
+                            >
+                              {d.impact > 0 ? `+${d.impact.toFixed(2)}` : d.impact.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="h-1.5 bg-[#09090b] rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                isRisk ? "bg-red-500/80" : "bg-emerald-500/80"
+                              }`}
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 bg-[#18181c] border border-[#222226] rounded-xl p-4 flex flex-col justify-between space-y-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-200 font-medium">Priority watchlist</span>
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-red-950/60 text-red-400 border border-red-600/30">
+                        CRITICAL 94.2%
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-[#222226] space-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">Account</span>
+                        <span className="font-mono text-white">CUST-94812</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">Balance</span>
+                        <span className="font-mono tabular-nums text-white">₹8,42,000</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">Open grievances</span>
+                        <span className="font-mono text-red-400">2 unresolved</span>
+                      </div>
+                    </div>
+                  </div>
+                  <Link
+                    to="/login"
+                    className="text-xs font-medium text-zinc-200 hover:text-white flex items-center justify-between pt-3 border-t border-[#222226] transition-colors"
+                  >
+                    <span>Launch institutional console</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
+        </Perspective3DShowcase>
+      </section>
 
-          {/* Metric Cards Inside Preview */}
-          <div className="p-6 md:p-8 space-y-6 bg-gradient-to-b from-neutral-950 to-neutral-900/60">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-lg">
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Portfolio Attrition</div>
-                <div className="text-2xl font-normal font-grotesk text-white mt-1">18.4%</div>
-                <div className="text-[10px] text-emerald-400 mt-0.5">-2.3% vs prior 30 days</div>
-              </div>
-              <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-lg">
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Monitored Portfolio</div>
-                <div className="text-2xl font-normal font-grotesk text-white mt-1">₹15.7 Cr</div>
-                <div className="text-[10px] text-neutral-400 mt-0.5">Total Monitored Deposits</div>
-              </div>
-              <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-lg">
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Monitored Accounts</div>
-                <div className="text-2xl font-normal font-grotesk text-white mt-1">1,200</div>
-                <div className="text-[10px] text-neutral-400 mt-0.5">High-Vulnerability Watchlist</div>
-              </div>
-              <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-lg">
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Model ROC-AUC</div>
-                <div className="text-2xl font-normal font-grotesk text-white mt-1">0.9980</div>
-                <div className="text-[10px] text-neutral-400 mt-0.5">BankShield-Hybrid Calibration</div>
-              </div>
-            </div>
+      {/* 3. PIPELINE SHOWCASE */}
+      <section
+        id="pipeline"
+        className="max-w-5xl mx-auto px-6 py-20 border-t border-[#18181c]"
+      >
+        <ScrollReveal>
+          <div className="max-w-2xl space-y-2 mb-10">
+            <h2 className="text-2xl sm:text-3xl font-normal text-white tracking-[-0.02em]">
+              Six-stage telemetry and calibration pipeline
+            </h2>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Select any stage in the orbital model to inspect ingestion, Platt calibration, K-Means clustering, and counterfactual simulation.
+            </p>
+          </div>
+        </ScrollReveal>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-neutral-800 text-xs text-neutral-300">
-              <div>Continuous real-time evaluation with calibrated decision boundaries</div>
-              <Link
-                to="/login"
-                className="text-white hover:text-emerald-400 font-medium flex items-center gap-1 transition-colors"
+        <Perspective3DShowcase interactiveTilt={false}>
+          <div className="w-full h-[580px] rounded-2xl bg-[#121216] border border-[#222226] overflow-hidden relative flex items-center justify-center">
+            <RadialOrbitalTimeline
+              timelineData={bankingPipelineTimelineData}
+              isHeroBackground={false}
+              radius={200}
+            />
+          </div>
+        </Perspective3DShowcase>
+      </section>
+
+      {/* 4. CAPABILITIES SPECIFICATION GRID (Minimal, no identical icon-box cards) */}
+      <section
+        id="capabilities"
+        className="max-w-5xl mx-auto px-6 py-20 border-t border-[#18181c]"
+      >
+        <ScrollReveal>
+          <div className="max-w-2xl space-y-2 mb-12">
+            <h2 className="text-2xl sm:text-3xl font-normal text-white tracking-[-0.02em]">
+              Built for risk officers and portfolio managers
+            </h2>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Every scoring, segmentation, and retention workflow unified in one auditable workspace.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-[#222226]">
+          {capabilities.map((cap, idx) => {
+            const Icon = cap.icon;
+            return (
+              <ScrollReveal
+                key={cap.title}
+                delay={idx * 0.04}
+                y={12}
+                className="p-6 sm:p-7 border-r border-b border-[#222226] bg-[#09090b] hover:bg-[#121216] transition-colors"
               >
-                <span>Launch Institutional Console</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
+                <div className="flex items-start gap-4">
+                  <Icon
+                    className="w-4 h-4 text-zinc-400 mt-1 shrink-0"
+                    strokeWidth={1.5}
+                  />
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-medium text-white">
+                      {cap.title}
+                    </h3>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      {cap.description}
+                    </p>
+                  </div>
+                </div>
+              </ScrollReveal>
+            );
+          })}
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* 4. CAPABILITIES MATRIX */}
-      {/* ======================================================== */}
-      <section id="features" className="max-w-6xl mx-auto px-4 py-16 space-y-12 font-grotesk border-t border-neutral-900">
-        <div className="text-center space-y-2">
-          <h2 className="text-3xl sm:text-4xl font-light text-white tracking-tight">
-            Built for Risk Officers & Portfolio Managers
-          </h2>
-          <p className="text-sm text-neutral-300 max-w-2xl mx-auto font-light leading-relaxed">
-            Everything your credit risk, operations, and retention teams need to prevent customer churn.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <ShieldAlert className="w-5 h-5" />
+      {/* 5. CLOSING ACTION */}
+      <section className="max-w-5xl mx-auto px-6 py-20 border-t border-[#18181c]">
+        <ScrollReveal>
+          <div className="rounded-2xl bg-[#121216] border border-[#222226] p-8 sm:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-xl">
+              <h2 className="text-2xl sm:text-3xl font-normal text-white tracking-[-0.02em]">
+                Ready to monitor your customer portfolio
+              </h2>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Access the calibrated churn engine, SHAP drivers, and retention playbooks.
+              </p>
             </div>
-            <h3 className="text-base font-normal text-white">Calibrated Risk Scoring</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              Supervised XGBoost classification calibrated with isotonic regression gives mathematically true churn probabilities.
-            </p>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <PieChart className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-normal text-white">K-Means Segmentation</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              Unsupervised multi-attribute clustering groups customers into 5 structural behavioral profiles based on channel activity and balance velocity.
-            </p>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <Sliders className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-normal text-white">What-If Counterfactuals</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              Interactively adjust digital usage, product holdings, balance tiers, and grievance resolutions to project churn reduction sensitivity.
-            </p>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-normal text-white">Gemini Strategic Summaries</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              AI narratives synthesize customer 360 histories and generate executive briefs for high-vulnerability account reviews.
-            </p>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <Activity className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-normal text-white">SHAP Risk Drivers</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              Decompose individual customer predictions into concrete positive and negative feature contributions with full auditability.
-            </p>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 p-6 rounded-xl space-y-4 transition-all">
-            <div className="w-10 h-10 rounded-lg bg-neutral-900 border border-neutral-700 flex items-center justify-center text-white">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-normal text-white">Automated Compliance Reports</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed font-light">
-              One-click executive dossier compilation and CSV data export for regulatory audit compliance and risk committee distribution.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 5. CALL TO ACTION BANNER */}
-      {/* ======================================================== */}
-      <section className="max-w-5xl mx-auto px-4 py-20 text-center relative z-10 font-grotesk border-t border-neutral-900">
-        <div className="bg-gradient-to-b from-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-10 sm:p-14 space-y-6 shadow-2xl">
-          <h2 className="text-3xl sm:text-4xl font-light text-white">
-            Ready to secure your customer portfolio?
-          </h2>
-          <p className="text-sm text-neutral-300 max-w-xl mx-auto font-light leading-relaxed">
-            Access the calibrated analytics engine and begin exploring retention signals immediately.
-          </p>
-          <div className="pt-2">
             <Link
-              to="/login"
-              className="inline-flex items-center gap-2 bg-white text-black hover:bg-neutral-200 font-semibold text-sm px-8 py-3.5 rounded-lg shadow-xl transition-all font-grotesk tracking-wide"
+              to={isAuthenticated ? "/dashboard" : "/login"}
+              className="shrink-0 inline-flex items-center justify-center gap-2 bg-white text-black hover:bg-zinc-200 font-medium text-sm px-6 py-3 rounded-lg transition-colors"
             >
-              <span>Launch Platform</span>
+              <span>{isAuthenticated ? "Open Console" : "Launch Platform"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
-      {/* ======================================================== */}
       {/* 6. FOOTER */}
-      {/* ======================================================== */}
-      <footer className="border-t border-neutral-900 py-10 px-6 bg-black text-xs text-neutral-400 font-grotesk">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-[#18181c] py-8 px-6 text-xs text-zinc-500">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <CmdLogo size="sm" showSubtitle={false} />
-            <span>&bull;</span>
-            <span className="text-neutral-300">Customer Risk & Churn Analytics</span>
+            <span className="text-zinc-600">&bull;</span>
+            <span className="text-zinc-400">Customer Risk & Churn Analytics</span>
           </div>
           <div className="flex items-center gap-6">
             <Link to="/login" className="hover:text-white transition-colors">
-              Sign In
+              Sign in
             </Link>
             <Link to="/dashboard" className="hover:text-white transition-colors">
               Dashboard
             </Link>
             <Link to="/reports" className="hover:text-white transition-colors">
-              Compliance Reports
+              Reports
             </Link>
           </div>
-          <div className="text-neutral-400">&copy; {new Date().getFullYear()} cmd. All rights reserved.</div>
+          <div>&copy; {new Date().getFullYear()} cmd.</div>
         </div>
       </footer>
+
+      {/* Floating Scroll Navigation */}
+      <FloatingScrollNav
+        items={floatingNavItems}
+        ctaLabel={isAuthenticated ? "Console" : "Launch"}
+        onCtaClick={() => navigate(isAuthenticated ? "/dashboard" : "/login")}
+      />
     </div>
   );
 };

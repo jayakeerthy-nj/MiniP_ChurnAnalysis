@@ -46,7 +46,11 @@ app.use((req, res, next) => {
       const parts = cookie.split("=");
       const name = parts[0].trim();
       const val = parts.slice(1).join("=").trim();
-      req.cookies[name] = decodeURIComponent(val);
+      try {
+        req.cookies[name] = decodeURIComponent(val);
+      } catch {
+        req.cookies[name] = val;
+      }
     });
   }
   next();

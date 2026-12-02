@@ -45,18 +45,27 @@ async function executeGeminiPrompt(prompt: string): Promise<string | null> {
 }
 
 export const geminiService = {
-  async generateCustomerInsight(customer: any, features: any, prediction: any): Promise<string> {
+  async generateCustomerInsight(customer: any, features: any = {}, prediction: any = {}): Promise<string> {
+    const safeBalance = Number(features?.currentBalance ?? 0);
+    const safeProducts = Number(features?.numberOfProducts ?? 1);
+    const safeTx = Number(features?.transactionsPerMonth ?? 0);
+    const safeDigital = Number(features?.digitalUsagePercentage ?? 0);
+    const safeComplaints = Number(features?.complaintCount ?? 0);
+    const safeUnresolved = Number(features?.unresolvedComplaints ?? 0);
+    const safeProb = Number(prediction?.churnProbability ?? 0.2);
+    const safeRisk = prediction?.riskLevel || "LOW";
+
     const prompt = `
 You are a senior banking customer intelligence AI analyst.
 Analyze the following verified banking data for customer ${customer.name} (ID: ${customer.customerId}):
 - Age: ${customer.age}, City: ${customer.city}, Occupation: ${customer.occupation}
 - Relationship Tenure: ${customer.tenureMonths} months, Credit Score: ${customer.creditScore}
-- Current Balance: ₹${features.currentBalance.toLocaleString('en-IN')}, Products: ${features.numberOfProducts}
-- Monthly Transactions: ${features.transactionsPerMonth}, Digital Adoption: ${features.digitalUsagePercentage}%
-- Grievances: ${features.complaintCount} total (${features.unresolvedComplaints} unresolved)
-- Predicted Churn Risk: ${(prediction.churnProbability * 100).toFixed(1)}% (${prediction.riskLevel} RISK)
-- Top Risk Factors: ${prediction.topRiskFactors?.map((f: any) => `${f.label} (impact: ${f.shapValue})`).join(", ")}
-- Protective Factors: ${prediction.protectiveFactors?.map((f: any) => `${f.label} (impact: ${f.shapValue})`).join(", ")}
+- Current Balance: ₹${safeBalance.toLocaleString('en-IN')}, Products: ${safeProducts}
+- Monthly Transactions: ${safeTx}, Digital Adoption: ${safeDigital}%
+- Grievances: ${safeComplaints} total (${safeUnresolved} unresolved)
+- Predicted Churn Risk: ${(safeProb * 100).toFixed(1)}% (${safeRisk} RISK)
+- Top Risk Factors: ${prediction?.topRiskFactors?.map((f: any) => `${f.label} (impact: ${f.shapValue})`).join(", ") || "N/A"}
+- Protective Factors: ${prediction?.protectiveFactors?.map((f: any) => `${f.label} (impact: ${f.shapValue})`).join(", ") || "N/A"}
 
 Write a concise 3-4 sentence professional executive summary:
 1. Summarize the customer's current standing and risk tier.
@@ -77,14 +86,14 @@ Strictly adhere to the numbers provided. Do not hallucinate external figures.
     }
 
     // High-fidelity fallback based on real customer values
-    const riskTxt = prediction.riskLevel === "CRITICAL" || prediction.riskLevel === "HIGH"
-      ? `elevated attrition risk (${(prediction.churnProbability * 100).toFixed(1)}% probability)`
-      : `stable portfolio standing (${(prediction.churnProbability * 100).toFixed(1)}% probability)`;
-    const complaintTxt = features.unresolvedComplaints > 0
-      ? `persistent unresolved service complaints (${features.unresolvedComplaints} open tickets)`
-      : `low engagement touchpoints (${features.transactionsPerMonth} tx/month)`;
+    const riskTxt = safeRisk === "CRITICAL" || safeRisk === "HIGH"
+      ? `elevated attrition risk (${(safeProb * 100).toFixed(1)}% probability)`
+      : `stable portfolio standing (${(safeProb * 100).toFixed(1)}% probability)`;
+    const complaintTxt = safeUnresolved > 0
+      ? `persistent unresolved service complaints (${safeUnresolved} open tickets)`
+      : `low engagement touchpoints (${safeTx} tx/month)`;
     
-    return `Customer ${customer.name} (${customer.customerId}) displays ${riskTxt} primarily propelled by ${complaintTxt} and a digital adoption rate of ${features.digitalUsagePercentage}%. Relationship tenure (${customer.tenureMonths} months) and product count (${features.numberOfProducts}) offer protective value. Prioritize immediate service recovery outreach and assign a senior Relationship Manager before introducing credit facility cross-sells.`;
+    return `Customer ${customer.name} (${customer.customerId}) displays ${riskTxt} primarily propelled by ${complaintTxt} and a digital adoption rate of ${safeDigital}%. Relationship tenure (${customer.tenureMonths} months) and product count (${safeProducts}) offer protective value. Prioritize immediate service recovery outreach and assign a senior Relationship Manager before introducing credit facility cross-sells.`;
   },
 
   async generateExecutiveBrief(kpis: any, topDrivers: any[]): Promise<string> {

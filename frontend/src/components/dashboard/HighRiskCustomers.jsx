@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import { formatCurrency } from "../../utils/formatters";
 import { ArrowRight, ExternalLink } from "lucide-react";
@@ -78,9 +78,16 @@ export const HighRiskCustomers = ({ watchlist = [] }) => {
                       {formatCurrency(item.currentBalance || 0)}
                     </td>
                     <td className="py-2.5 pr-3">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-muted ring-1 ring-border text-foreground">
-                        Critical ({item.predictedChurnProb ? `${Math.round(item.predictedChurnProb * 100)}%` : "100%"})
-                      </span>
+                      {(() => {
+                        const tier = item.predictedRiskLevel || item.riskLevel || "CRITICAL";
+                        const prob = item.predictedChurnProb ?? item.churnProbability;
+                        const label = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
+                        return (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-muted ring-1 ring-border text-foreground">
+                            {label} ({prob !== undefined && prob !== null ? `${Math.round(prob * 100)}%` : "N/A"})
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-2.5 pr-3">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono text-muted-foreground bg-muted/40 ring-1 ring-border/50">

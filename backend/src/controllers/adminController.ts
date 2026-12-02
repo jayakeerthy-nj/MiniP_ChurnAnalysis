@@ -25,6 +25,13 @@ export const adminController = {
       return;
     }
 
+    const validRoles = ["ADMIN", "ANALYST", "MANAGER"];
+    const assignedRole = role ? String(role).toUpperCase() : "ANALYST";
+    if (!validRoles.includes(assignedRole)) {
+      res.status(400).json({ success: false, error: `Invalid role. Must be one of: ${validRoles.join(", ")}` });
+      return;
+    }
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
     const userId = `USR-${Date.now().toString().slice(-6)}`;
@@ -34,7 +41,7 @@ export const adminController = {
       name,
       email: email.toLowerCase().trim(),
       passwordHash,
-      role: role || "ANALYST"
+      role: assignedRole
     });
 
     if (req.user) {
@@ -61,8 +68,10 @@ export const adminController = {
   },
 
   async getAuditLogs(req: Request, res: Response): Promise<void> {
-    const page = Math.max(1, parseInt(req.query.page as string || "1", 10));
-    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit as string || "25", 10)));
+    const parsedPage = parseInt(String(req.query.page || "1"), 10);
+    const parsedLimit = parseInt(String(req.query.limit || "25"), 10);
+    const page = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
+    const limit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 25 : parsedLimit));
     const skip = (page - 1) * limit;
 
     const [logs, total] = await Promise.all([

@@ -363,7 +363,7 @@ export const Admin = () => {
                           <td className="font-mono text-xs text-neutral-300">
                             {formatDate(log.timestamp)} {new Date(log.timestamp).toLocaleTimeString()}
                           </td>
-                          <td className="font-semibold text-white">{log.userEmail || "System"}</td>
+                          <td className="font-semibold text-white">{log.userName || log.userEmail || "System"}</td>
                           <td className="font-mono text-xs text-primary">{log.action}</td>
                           <td className="font-mono text-xs text-neutral-300">{log.resource || "/api"}</td>
                         </tr>

@@ -7,14 +7,20 @@ import { logAudit } from "../middleware/audit.js";
 export const reportController = {
   async exportCustomerRiskCsv(req: Request, res: Response): Promise<void> {
     const customers = await Customer.find().limit(500);
-    const features = await CustomerFeatures.find().limit(500);
+    const customerIds = customers.map((c) => c.customerId);
+    const features = await CustomerFeatures.find({ customerId: { $in: customerIds } });
     const fMap = new Map(features.map((f) => [f.customerId, f]));
+
+    const escapeCsv = (val: unknown): string => {
+      const str = String(val ?? "").replace(/"/g, '""');
+      return `"${str}"`;
+    };
 
     let csv = "Customer ID,Name,City,Age,Income,Credit Score,Tenure Months,Balance,Products,Transactions/Mo,Engagement Score,Risk Level,Churn Probability\n";
     
     customers.forEach((c) => {
       const f = fMap.get(c.customerId);
-      csv += `"${c.customerId}","${c.name}","${c.city}",${c.age},${c.income},${c.creditScore},${c.tenureMonths},${f?.currentBalance || 0},${f?.numberOfProducts || 1},${f?.transactionsPerMonth || 0},${f?.engagementScore || 50},"${f?.predictedRiskLevel || 'MEDIUM'}",${f?.predictedChurnProb || 0.3}\n`;
+      csv += `${escapeCsv(c.customerId)},${escapeCsv(c.name)},${escapeCsv(c.city)},${c.age},${c.income},${c.creditScore},${c.tenureMonths},${f?.currentBalance ?? 0},${f?.numberOfProducts ?? 1},${f?.transactionsPerMonth ?? 0},${f?.engagementScore ?? 50},${escapeCsv(f?.predictedRiskLevel || "MEDIUM")},${f?.predictedChurnProb ?? 0.3}\n`;
     });
 
     if (req.user) {

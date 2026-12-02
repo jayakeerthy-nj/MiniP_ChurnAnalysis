@@ -11,8 +11,10 @@ import { logAudit } from "../middleware/audit.js";
 
 export const customerController = {
   async getCustomers(req: Request, res: Response): Promise<void> {
-    const page = Math.max(1, parseInt(req.query.page as string || "1", 10));
-    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit as string || "15", 10)));
+    const parsedPage = parseInt(String(req.query.page || "1"), 10);
+    const parsedLimit = parseInt(String(req.query.limit || "15"), 10);
+    const page = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
+    const limit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 15 : parsedLimit));
     const skip = (page - 1) * limit;
 
     const { search, risk, segment, city, minBalance, maxBalance, minEngagement, maxEngagement, sortBy, sortOrder } = req.query;
@@ -22,33 +24,57 @@ export const customerController = {
     if (risk && risk !== "ALL") {
       matchStage["features.predictedRiskLevel"] = risk;
     }
-    if (segment && segment !== "ALL") {
-      matchStage["features.cluster"] = parseInt(segment as string, 10);
+    if (segment !== undefined && segment !== "" && segment !== "ALL") {
+      const segNum = parseInt(String(segment), 10);
+      if (!Number.isNaN(segNum)) {
+        matchStage["features.cluster"] = segNum;
+      }
     }
     if (city && city !== "ALL") {
       matchStage.city = city;
     }
-    if (minBalance || maxBalance) {
+    const minBalNum = minBalance !== undefined && minBalance !== "" ? Number(minBalance) : NaN;
+    const maxBalNum = maxBalance !== undefined && maxBalance !== "" ? Number(maxBalance) : NaN;
+    if (Number.isFinite(minBalNum) || Number.isFinite(maxBalNum)) {
       matchStage["features.currentBalance"] = {};
-      if (minBalance) matchStage["features.currentBalance"].$gte = Number(minBalance);
-      if (maxBalance) matchStage["features.currentBalance"].$lte = Number(maxBalance);
+      if (Number.isFinite(minBalNum)) matchStage["features.currentBalance"].$gte = minBalNum;
+      if (Number.isFinite(maxBalNum)) matchStage["features.currentBalance"].$lte = maxBalNum;
     }
-    if (minEngagement || maxEngagement) {
+    const minEngNum = minEngagement !== undefined && minEngagement !== "" ? Number(minEngagement) : NaN;
+    const maxEngNum = maxEngagement !== undefined && maxEngagement !== "" ? Number(maxEngagement) : NaN;
+    if (Number.isFinite(minEngNum) || Number.isFinite(maxEngNum)) {
       matchStage["features.engagementScore"] = {};
-      if (minEngagement) matchStage["features.engagementScore"].$gte = Number(minEngagement);
-      if (maxEngagement) matchStage["features.engagementScore"].$lte = Number(maxEngagement);
+      if (Number.isFinite(minEngNum)) matchStage["features.engagementScore"].$gte = minEngNum;
+      if (Number.isFinite(maxEngNum)) matchStage["features.engagementScore"].$lte = maxEngNum;
     }
 
     if (search) {
-      const s = String(search).trim();
-      matchStage.$or = [
-        { customerId: { $regex: s, $options: "i" } },
-        { name: { $regex: s, $options: "i" } },
-        { city: { $regex: s, $options: "i" } }
-      ];
+      const s = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (s) {
+        matchStage.$or = [
+          { customerId: { $regex: s, $options: "i" } },
+          { name: { $regex: s, $options: "i" } },
+          { city: { $regex: s, $options: "i" } }
+        ];
+      }
     }
 
-    const sortField = (sortBy as string) || "features.predictedChurnProb";
+    const ALLOWED_SORT_FIELDS = new Set([
+      "customerId",
+      "name",
+      "age",
+      "city",
+      "income",
+      "creditScore",
+      "tenureMonths",
+      "features.currentBalance",
+      "features.numberOfProducts",
+      "features.transactionsPerMonth",
+      "features.engagementScore",
+      "features.predictedChurnProb"
+    ]);
+    const requestedSort = String(sortBy || "");
+    const sortField = ALLOWED_SORT_FIELDS.has(requestedSort) ? requestedSort : "features.predictedChurnProb";
     const sortDir = sortOrder === "asc" ? 1 : -1;
 
     const pipeline: any[] = [
