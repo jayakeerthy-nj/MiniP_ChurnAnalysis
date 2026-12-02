@@ -1,64 +1,83 @@
 services:
   mongodb:
     image: mongo:7
-    container_name: aegis-mongo
+    container_name: cmd-mongo
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   ml-service:
     build:
       context: ./ml-service
       dockerfile: Dockerfile
-    container_name: aegis-ml-service
+    container_name: cmd-ml-service
     ports:
       - "8001:8000"
     environment:
       - PORT=8000
       - ARTIFACTS_DIR=/app/artifacts
+      - DATA_DIR=/app/data
     volumes:
       - ./ml-service/artifacts:/app/artifacts
-    depends_on:
-      - mongodb
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: aegis-backend
+    container_name: cmd-backend
     ports:
       - "5001:5000"
     environment:
       - PORT=5000
       - NODE_ENV=production
-      - MONGODB_URI=mongodb://mongodb:27017/banking_churn_db
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/banking_churn_db}
       - ML_SERVICE_URL=http://ml-service:8000
       - ML_SERVICE_API_KEY=${ML_SERVICE_API_KEY:-aegis_ml_internal_key}
-      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-aegis_super_secret_access_jwt_key_2026}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-aegis_super_secret_refresh_jwt_key_2026}
       - FRONTEND_URL=http://localhost:3001
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - DATA_DIR=/app/data
+      - ARTIFACTS_DIR=/app/artifacts
+    volumes:
+      - ./data:/app/data
+      - ./ml-service/artifacts:/app/artifacts:ro
     depends_on:
-      - mongodb
-      - ml-service
+      mongodb:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        - BACKEND_URL=http://backend:5000
-    container_name: aegis-frontend
+    container_name: cmd-frontend
     ports:
       - "3001:3000"
-    environment:
-      - NODE_ENV=production
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

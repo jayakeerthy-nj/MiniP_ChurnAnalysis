@@ -506,7 +506,7 @@ export const Landing = () => {
           <div className="flex items-center gap-3">
             <CmdLogo size="sm" showSubtitle={false} />
             <span className="text-zinc-600">&bull;</span>
-            <span className="text-zinc-400">Customer Risk & Churn Analytics</span>
+            <span className="text-zinc-400">Churn Modeling &amp; Decision Engine</span>
           </div>
           <div className="flex items-center gap-6">
             <Link to="/login" className="hover:text-white transition-colors">

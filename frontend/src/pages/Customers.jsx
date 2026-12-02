@@ -22,6 +22,8 @@ export const Customers = () => {
   const [searchParams] = useSearchParams();
   const initialRisk = searchParams.get("risk") || "ALL";
   const initialSegment = searchParams.get("segment") || "ALL";
+  const initialStateId = searchParams.get("stateId") || "ALL";
+  const initialBranchId = searchParams.get("branchId") || "ALL";
 
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,8 @@ export const Customers = () => {
   const [search, setSearch] = useState("");
   const [risk, setRisk] = useState(initialRisk);
   const [segment, setSegment] = useState(initialSegment);
+  const [stateId] = useState(initialStateId);
+  const [branchId] = useState(initialBranchId);
   const [city, setCity] = useState("ALL");
   const [viewMode, setViewMode] = useState("table");
   const [page, setPage] = useState(1);
@@ -44,6 +48,8 @@ export const Customers = () => {
       if (debouncedSearch) params.search = debouncedSearch;
       if (risk !== "ALL") params.risk = risk;
       if (segment !== "ALL") params.segment = segment;
+      if (stateId !== "ALL") params.stateId = stateId;
+      if (branchId !== "ALL") params.branchId = branchId;
       if (city !== "ALL") params.city = city;
 
       const res = await customerApi.getCustomers(params);
@@ -55,7 +61,7 @@ export const Customers = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, risk, segment, city]);
+  }, [page, debouncedSearch, risk, segment, stateId, branchId, city]);
 
   useEffect(() => {
     fetchCustomers();

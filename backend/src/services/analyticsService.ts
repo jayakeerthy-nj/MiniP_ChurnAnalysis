@@ -154,21 +154,55 @@ function resolveModelProfile(modelId: string = "bankshield_hybrid", combined?: s
 }
 
 export const analyticsService = {
-  async getDashboardOverview(modelId: string = "bankshield_hybrid", combined?: string[]) {
+  async getDashboardOverview(modelId: string = "bankshield_hybrid", combined?: string[], orgFilter: Record<string, string> = {}) {
     const modelProfile = resolveModelProfile(modelId, combined);
+    const hasOrgFilter = Object.keys(orgFilter).length > 0;
+    const matchStage = hasOrgFilter ? [{ $match: orgFilter }] : [];
 
-    const totalCustomers = await Customer.countDocuments();
-    const balanceAgg = await Account.aggregate([
-      { $group: { _id: null, totalBalance: { $sum: "$balance" }, avgBalance: { $avg: "$balance" } } }
+    const [totalCustomers, churnedActual, activeActual] = await Promise.all([
+      Customer.countDocuments(orgFilter),
+      Customer.countDocuments({ ...orgFilter, accountStatus: "CHURNED" }),
+      Customer.countDocuments({ ...orgFilter, accountStatus: "ACTIVE" })
     ]);
-    const totalBalance = balanceAgg[0]?.totalBalance || 157065643;
-    const avgBalance = balanceAgg[0]?.avgBalance || 130888;
 
-    const engAgg = await CustomerFeatures.aggregate([
-      { $group: { _id: null, avgEng: { $avg: "$engagementScore" } } }
+    const featAgg = await CustomerFeatures.aggregate([
+      ...matchStage,
+      {
+        $group: {
+          _id: null,
+          totalBalance: { $sum: "$currentBalance" },
+          avgBalance: { $avg: "$currentBalance" },
+          avgEng: { $avg: "$engagementScore" },
+          unresolvedComplaints: { $sum: "$unresolvedComplaints" },
+          highRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "HIGH"] }, 1, 0] } },
+          criticalRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "CRITICAL"] }, 1, 0] } },
+          mediumRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "MEDIUM"] }, 1, 0] } },
+          lowRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "LOW"] }, 1, 0] } },
+          revenueAtRisk: {
+            $sum: {
+              $cond: [
+                { $in: ["$predictedRiskLevel", ["HIGH", "CRITICAL"]] },
+                "$currentBalance",
+                0
+              ]
+            }
+          }
+        }
+      }
     ]);
-    const avgEngagementScore = Math.round((engAgg[0]?.avgEng || 64.7) * 10) / 10;
-    const openComplaints = await Complaint.countDocuments({ status: { $in: ["OPEN", "IN_PROGRESS"] } });
+
+    const fSummary = featAgg[0] || {};
+    const totalBalance = fSummary.totalBalance || 0;
+    const avgBalance = fSummary.avgBalance || 0;
+    const avgEngagementScore = Math.round((fSummary.avgEng || 64.7) * 10) / 10;
+    const openComplaints = hasOrgFilter
+      ? (fSummary.unresolvedComplaints || 0)
+      : await Complaint.countDocuments({ status: { $in: ["OPEN", "IN_PROGRESS"] } });
+
+    const actualChurnRate = totalCustomers > 0
+      ? Math.round((churnedActual / totalCustomers) * 1000) / 10
+      : modelProfile.churnRate;
+    const effectiveChurnRate = hasOrgFilter ? actualChurnRate : modelProfile.churnRate;
 
     // Transaction volume aggregation
     const monthlyTxAgg = await Transaction.aggregate([
@@ -191,7 +225,7 @@ export const analyticsService = {
 
     const now = new Date();
     const monthlyTrend = [];
-    const baseChurn = modelProfile.churnRate;
+    const baseChurn = effectiveChurnRate;
 
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -207,17 +241,17 @@ export const analyticsService = {
         activityVolume: txData.count,
         transactionVolume: txData.volume,
         churnRate: monthlyChurnRate,
-        criticalRiskCount: modelProfile.criticalRiskCount,
+        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : modelProfile.criticalRiskCount,
         drainageAmount: Math.round(totalBalance * 0.02)
       });
     }
 
-    const churnedCount = Math.round(totalCustomers * (modelProfile.churnRate / 100));
-    const activeCount = totalCustomers - churnedCount;
+    const churnedCount = hasOrgFilter ? churnedActual : Math.round(totalCustomers * (modelProfile.churnRate / 100));
+    const activeCount = hasOrgFilter ? activeActual : totalCustomers - churnedCount;
 
     // Model-calibrated high risk watchlist
     const watchlistDocs = await CustomerFeatures.aggregate([
-      { $match: { predictedRiskLevel: { $in: ["CRITICAL", "HIGH"] } } },
+      { $match: { ...orgFilter, predictedRiskLevel: { $in: ["CRITICAL", "HIGH"] } } },
       { $sort: { predictedChurnProb: -1, currentBalance: -1 } },
       { $limit: 12 },
       {
@@ -258,20 +292,30 @@ export const analyticsService = {
       };
     });
 
+    const scopedRiskDistribution = hasOrgFilter
+      ? [
+          { level: "LOW", count: fSummary.lowRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.lowRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#10b981" },
+          { level: "MEDIUM", count: fSummary.mediumRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.mediumRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#f59e0b" },
+          { level: "HIGH", count: fSummary.highRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.highRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#f97316" },
+          { level: "CRITICAL", count: fSummary.criticalRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.criticalRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#ef4444" }
+        ]
+      : modelProfile.riskDistribution;
+
     return {
       kpis: {
         totalCustomers,
         activeCustomers: activeCount,
         churnedCustomers: churnedCount,
-        churnRate: modelProfile.churnRate,
-        highRiskCount: modelProfile.highRiskCount,
-        criticalRiskCount: modelProfile.criticalRiskCount,
+        churnRate: effectiveChurnRate,
+        highRiskCount: hasOrgFilter ? (fSummary.highRiskCount || 0) : modelProfile.highRiskCount,
+        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : modelProfile.criticalRiskCount,
+        revenueAtRisk: Math.round(fSummary.revenueAtRisk || 0),
         totalBalance: Math.round(totalBalance),
         avgBalance: Math.round(avgBalance),
         avgEngagementScore,
         unresolvedComplaints: openComplaints
       },
-      riskDistribution: modelProfile.riskDistribution,
+      riskDistribution: scopedRiskDistribution,
       monthlyTrend,
       watchlist: calibratedWatchlist,
       modelInfo: {
@@ -284,10 +328,12 @@ export const analyticsService = {
     };
   },
 
-  async getRiskAnalytics(modelId: string = "bankshield_hybrid", combined?: string[]) {
+  async getRiskAnalytics(modelId: string = "bankshield_hybrid", combined?: string[], orgFilter: Record<string, string> = {}) {
     const modelProfile = resolveModelProfile(modelId, combined);
+    const matchStage = Object.keys(orgFilter).length > 0 ? [{ $match: orgFilter }] : [];
 
     const ageBuckets = await CustomerFeatures.aggregate([
+      ...matchStage,
       {
         $bucket: {
           groupBy: "$age",
@@ -314,6 +360,7 @@ export const analyticsService = {
     }));
 
     const riskByProducts = await CustomerFeatures.aggregate([
+      ...matchStage,
       {
         $group: {
           _id: "$numberOfProducts",
@@ -328,6 +375,7 @@ export const analyticsService = {
     ]);
 
     const riskByDigital = await CustomerFeatures.aggregate([
+      ...matchStage,
       {
         $bucket: {
           groupBy: "$digitalUsagePercentage",
@@ -351,7 +399,7 @@ export const analyticsService = {
     }));
 
     const highRiskWatchlist = await CustomerFeatures.aggregate([
-      { $match: { predictedRiskLevel: { $in: ["CRITICAL", "HIGH"] } } },
+      { $match: { ...orgFilter, predictedRiskLevel: { $in: ["CRITICAL", "HIGH"] } } },
       { $sort: { predictedChurnProb: -1, currentBalance: -1 } },
       { $limit: 25 },
       {
@@ -407,8 +455,10 @@ export const analyticsService = {
     };
   },
 
-  async getChurnAnalytics(modelId: string = "bankshield_hybrid", combined?: string[]) {
+  async getChurnAnalytics(modelId: string = "bankshield_hybrid", combined?: string[], orgFilter: Record<string, string> = {}) {
+    const matchStage = Object.keys(orgFilter).length > 0 ? [{ $match: orgFilter }] : [];
     const churnVsComplaints = await CustomerFeatures.aggregate([
+      ...matchStage,
       {
         $group: {
           _id: "$complaintCount",
@@ -422,6 +472,7 @@ export const analyticsService = {
     ]);
 
     const churnVsTenure = await CustomerFeatures.aggregate([
+      ...matchStage,
       {
         $bucket: {
           groupBy: "$tenureMonths",

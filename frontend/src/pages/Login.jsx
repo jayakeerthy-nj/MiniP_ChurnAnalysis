@@ -62,7 +62,7 @@ export const Login = () => {
             <CmdLogo size="lg" showSubtitle={true} />
           </Link>
           <p className="text-xs text-neutral-400 font-light max-w-xs mx-auto leading-relaxed">
-            Calibrated Customer Risk & Churn Analytics Decision Platform
+            Churn Modeling &amp; Decision Engine
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export const Login = () => {
               <span>Demo Security Roles</span>
               <span className="text-primary font-normal text-[10px]">One-Click Access</span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {Object.keys(DEMO_PROFILES).map((key) => {
                 const p = DEMO_PROFILES[key];
                 return (
@@ -154,10 +154,10 @@ export const Login = () => {
                     className="p-2 text-left bg-neutral-900 hover:bg-neutral-800/80 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-all group cursor-pointer"
                   >
                     <div className="text-[10px] font-semibold text-primary">
-                      {p.role}
+                      {p.hierarchyLevel}
                     </div>
-                    <div className="text-[11px] font-normal text-neutral-300 truncate mt-0.5">
-                      {p.name.split(" ")[0]}
+                    <div className="text-[11px] font-normal text-neutral-200 truncate mt-0.5">
+                      {key}
                     </div>
                   </button>
                 );
@@ -183,7 +183,7 @@ export const Login = () => {
             <ShieldCheck className="w-3.5 h-3.5 text-neutral-500" />
             <span>Authorized Access Only &bull; 256-Bit Encrypted Session</span>
           </div>
-          <div>Banking Customer Risk & Churn Analytics Engine v1.0.0</div>
+          <div>cmd. - Churn Modeling &amp; Decision Engine v1.0.0</div>
         </div>
       </div>
     </div>

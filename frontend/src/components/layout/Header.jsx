@@ -1,7 +1,8 @@
 import React from "react";
-import { Shield, RefreshCw, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Shield, RefreshCw, Menu, PanelLeftClose } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { ModelSelector } from "../common/ModelSelector";
+import { HierarchyBreadcrumb } from "./HierarchyBreadcrumb";
 
 export const Header = ({
   onToggleSidebar,
@@ -36,7 +37,9 @@ export const Header = ({
           <span className="text-zinc-200 font-medium text-[11px] sm:text-xs">Operational</span>
         </div>
 
-        <div className="hidden lg:flex items-center">
+        <HierarchyBreadcrumb />
+
+        <div className="hidden xl:flex items-center">
           <ModelSelector variant="compact" />
         </div>
       </div>

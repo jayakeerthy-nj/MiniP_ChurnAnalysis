@@ -20,6 +20,10 @@ import { Recommendations } from "./pages/Recommendations";
 import { Simulator } from "./pages/Simulator";
 import { Reports } from "./pages/Reports";
 import { Admin } from "./pages/Admin";
+import { StatesDirectory } from "./pages/StatesDirectory";
+import { StateDashboard } from "./pages/StateDashboard";
+import { BranchesDirectory } from "./pages/BranchesDirectory";
+import { BranchDashboard } from "./pages/BranchDashboard";
 
 // Layout Wrapper with sliding taskbar state
 const DashboardLayout = () => {
@@ -78,8 +82,14 @@ export const App = () => {
             {/* General Operational Features: Accessible by ALL roles (ADMIN, ANALYST, MANAGER) */}
             <Route element={<ProtectedRoute allowedRoles={["ADMIN", "ANALYST", "MANAGER"]} />}>
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/states" element={<StatesDirectory />} />
+              <Route path="/states/:stateId" element={<StateDashboard />} />
+              <Route path="/branches" element={<BranchesDirectory />} />
+              <Route path="/branches/:branchId" element={<BranchDashboard />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/customers/:id" element={<CustomerDetail />} />
+              <Route path="/risk" element={<Risk />} />
+              <Route path="/churn" element={<ChurnAnalytics />} />
               <Route path="/recommendations" element={<Recommendations />} />
               <Route path="/reports" element={<Reports />} />
             </Route>
@@ -87,8 +97,6 @@ export const App = () => {
             {/* Deep Analytics & ML Modeling: Accessible by ADMIN and ANALYST only */}
             <Route element={<ProtectedRoute allowedRoles={["ADMIN", "ANALYST"]} />}>
               <Route path="/segments" element={<Segments />} />
-              <Route path="/risk" element={<Risk />} />
-              <Route path="/churn" element={<ChurnAnalytics />} />
               <Route path="/simulator" element={<Simulator />} />
             </Route>
 

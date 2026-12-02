@@ -13,6 +13,7 @@ import { recommendationRouter } from "./routes/recommendationRoutes.js";
 import { simulatorRouter } from "./routes/simulatorRoutes.js";
 import { reportRouter } from "./routes/reportRoutes.js";
 import { adminRouter } from "./routes/adminRoutes.js";
+import { organizationRouter } from "./routes/organizationRoutes.js";
 
 const app = express();
 
@@ -72,7 +73,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "healthy",
     timestamp: new Date().toISOString(),
-    service: "Banking Customer Risk & Churn Analytics API",
+    service: "cmd. - Churn Modeling & Decision Engine API",
     version: "1.0.0"
   });
 });
@@ -85,6 +86,7 @@ app.use("/api/recommendations", recommendationRouter);
 app.use("/api/simulator", simulatorRouter);
 app.use("/api/reports", reportRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/organization", organizationRouter);
 
 // Global error handler
 app.use(errorHandler);
@@ -94,7 +96,7 @@ const PORT = ENV.PORT;
 async function startServer() {
   await connectDB();
   app.listen(PORT, () => {
-    console.log(`Banking Customer Risk & Churn Analytics API listening on http://localhost:${PORT}`);
+    console.log(`cmd. - Churn Modeling & Decision Engine API listening on http://localhost:${PORT}`);
     console.log(`Authentication & RBAC active (Roles: ADMIN, ANALYST, MANAGER)`);
   });
 }

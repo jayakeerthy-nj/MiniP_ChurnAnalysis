@@ -50,6 +50,9 @@ export interface ICustomerFeatures extends Document {
   predictedChurnProb?: number;
   predictedRiskLevel?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   cluster?: number;
+  // Organizational Hierarchy
+  stateId?: string;
+  branchId?: string;
 }
 
 const CustomerFeaturesSchema = new Schema<ICustomerFeatures>({
@@ -94,7 +97,13 @@ const CustomerFeaturesSchema = new Schema<ICustomerFeatures>({
   churn: { type: Number, required: true, index: true },
   predictedChurnProb: { type: Number, index: true },
   predictedRiskLevel: { type: String, enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"], index: true },
-  cluster: { type: Number, index: true }
+  cluster: { type: Number, index: true },
+  stateId: { type: String, index: true },
+  branchId: { type: String, index: true }
 });
+
+CustomerFeaturesSchema.index({ stateId: 1, predictedRiskLevel: 1 });
+CustomerFeaturesSchema.index({ branchId: 1, predictedRiskLevel: 1 });
+CustomerFeaturesSchema.index({ stateId: 1, branchId: 1 });
 
 export const CustomerFeatures = mongoose.model<ICustomerFeatures>("CustomerFeatures", CustomerFeaturesSchema);

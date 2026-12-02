@@ -17,28 +17,39 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  Lock
+  MapPin,
+  Building2
 } from "lucide-react";
 
 export const Sidebar = ({ collapsed, setCollapsed }) => {
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout, switchProfile, hierarchyLevel } = useAuth();
   const navigate = useNavigate();
 
-  // Navigation Items defined with explicit RBAC role permissions
+  // Hierarchy-aware Navigation Items
   const allNavItems = [
-    { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["ADMIN", "ANALYST", "MANAGER"] },
-    { to: "/customers", label: "Customers", icon: Users, roles: ["ADMIN", "ANALYST", "MANAGER"] },
-    { to: "/segments", label: "Segments", icon: PieChart, roles: ["ADMIN", "ANALYST"] },
-    { to: "/risk", label: "Risk Matrix", icon: ShieldAlert, roles: ["ADMIN", "ANALYST"] },
-    { to: "/churn", label: "Churn Intelligence", icon: TrendingDown, roles: ["ADMIN", "ANALYST"] },
-    { to: "/recommendations", label: "Recommendations", icon: Sparkles, roles: ["ADMIN", "ANALYST", "MANAGER"] },
-    { to: "/simulator", label: "What-If Simulator", icon: Sliders, roles: ["ADMIN", "ANALYST"] },
-    { to: "/reports", label: "Reports", icon: FileText, roles: ["ADMIN", "ANALYST", "MANAGER"] }
+    {
+      to: "/dashboard",
+      label: hierarchyLevel === "STATE" ? "State Overview" : hierarchyLevel === "BRANCH" ? "Branch Overview" : "Overview",
+      icon: LayoutDashboard,
+      levels: ["NATIONAL", "STATE", "BRANCH"]
+    },
+    { to: "/states", label: "States & Regions", icon: MapPin, levels: ["NATIONAL"] },
+    { to: "/branches", label: "Branch Network", icon: Building2, levels: ["NATIONAL", "STATE"] },
+    { to: "/customers", label: hierarchyLevel === "BRANCH" ? "Customers" : "Customer Intelligence", icon: Users, levels: ["NATIONAL", "STATE", "BRANCH"] },
+    { to: "/segments", label: "Segments", icon: PieChart, levels: ["NATIONAL", "STATE"], roles: ["ADMIN", "ANALYST"] },
+    { to: "/risk", label: hierarchyLevel === "BRANCH" ? "Risk Monitoring" : "Risk Analytics", icon: ShieldAlert, levels: ["NATIONAL", "STATE", "BRANCH"] },
+    { to: "/churn", label: "Churn Analytics", icon: TrendingDown, levels: ["NATIONAL", "STATE", "BRANCH"] },
+    { to: "/recommendations", label: "Retention Strategies", icon: Sparkles, levels: ["NATIONAL", "STATE", "BRANCH"] },
+    { to: "/simulator", label: "What-If Simulator", icon: Sliders, levels: ["NATIONAL", "STATE", "BRANCH"], roles: ["ADMIN", "ANALYST"] },
+    { to: "/reports", label: "Reports", icon: FileText, levels: ["NATIONAL", "STATE", "BRANCH"] }
   ];
 
   const currentRole = user?.role || "GUEST";
-  // Filter nav items so users ONLY see features permitted for their role
-  const navItems = allNavItems.filter((item) => item.roles.includes(currentRole));
+  const navItems = allNavItems.filter(
+    (item) =>
+      item.levels.includes(hierarchyLevel) &&
+      (!item.roles || item.roles.includes(currentRole))
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -200,29 +211,36 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
         )}
       </div>
 
-      {/* Role Quick-Switch Bar */}
+      {/* Hierarchy Quick-Switch Bar */}
       {!collapsed ? (
         <div className="px-3 py-2.5 bg-panel border-t border-border">
           <div className="flex items-center justify-between text-[11px] text-zinc-300 font-mono mb-1.5 px-1">
-            <span className="font-semibold">Active Role</span>
+            <span className="font-semibold">Scope</span>
             <span className="text-white font-bold bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-700">
-              {currentRole}
+              {hierarchyLevel}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-1">
-            {["ADMIN", "ANALYST", "MANAGER"].map((r) => (
+            {[
+              { label: "NAT", key: "National Admin", active: hierarchyLevel === "NATIONAL" && currentRole === "ADMIN" },
+              { label: "KA-ST", key: "Karnataka State HQ", active: hierarchyLevel === "STATE" && user?.stateId === "ST-KA" },
+              { label: "BLR-BR", key: "Bengaluru Branch", active: hierarchyLevel === "BRANCH" && user?.branchId === "BR-KA-001" }
+            ].map((opt) => (
               <button
-                key={r}
+                key={opt.key}
                 type="button"
-                onClick={() => switchRole(r)}
+                onClick={async () => {
+                  await switchProfile(opt.key);
+                  navigate("/dashboard");
+                }}
                 className={clsx(
-                  "py-1 px-1.5 text-[10.5px] font-mono rounded font-semibold border text-center transition-all",
-                  currentRole === r
+                  "py-1 px-1 text-[10px] font-mono rounded font-semibold border text-center transition-all",
+                  opt.active
                     ? "bg-white text-black border-white shadow-sm"
                     : "bg-surface-subtle text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700"
                 )}
               >
-                {r}
+                {opt.label}
               </button>
             ))}
           </div>

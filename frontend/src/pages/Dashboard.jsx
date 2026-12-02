@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { analyticsApi } from "../services/api";
 import { useModel } from "../context/ModelContext";
+import { useAuth } from "../context/AuthContext";
+import { NationalDashboard } from "./NationalDashboard";
+import { StateDashboard } from "./StateDashboard";
+import { BranchDashboard } from "./BranchDashboard";
 import { KPIGrid } from "../components/dashboard/KPIGrid";
 import { ChurnTrend } from "../components/dashboard/ChurnTrend";
 import { CriticalRiskTrend } from "../components/dashboard/CriticalRiskTrend";
@@ -56,6 +60,22 @@ const FALLBACK_DASHBOARD_DATA = {
 };
 
 export const Dashboard = () => {
+  const { user, hierarchyLevel } = useAuth();
+
+  if (hierarchyLevel === "NATIONAL") {
+    return <NationalDashboard />;
+  }
+  if (hierarchyLevel === "STATE" && user?.stateId) {
+    return <StateDashboard stateIdProp={user.stateId} />;
+  }
+  if (hierarchyLevel === "BRANCH" && user?.branchId) {
+    return <BranchDashboard branchIdProp={user.branchId} />;
+  }
+
+  return <LegacyDashboard />;
+};
+
+const LegacyDashboard = () => {
   const { selectedModelId, isCombinedMode, combinedModels, activeModel } = useModel();
   const [dashboardData, setDashboardData] = useState(null);
   const [riskData, setRiskData] = useState(null);

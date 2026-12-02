@@ -12,6 +12,9 @@ import { CustomerFeatures } from "../models/CustomerFeatures.js";
 import { Segment } from "../models/Segment.js";
 import { ModelVersion } from "../models/ModelVersion.js";
 import { AuditLog } from "../models/AuditLog.js";
+import { State } from "../models/State.js";
+import { Branch } from "../models/Branch.js";
+import { STATES_SEED, buildBranchesSeed, assignCustomersToHierarchy } from "./organizationData.js";
 
 const ROOT_DIR = fs.existsSync(path.resolve(process.cwd(), "data"))
   ? process.cwd()
@@ -27,6 +30,8 @@ async function seedDatabase() {
   console.log("Clearing existing collections...");
   await Promise.all([
     User.deleteMany({}),
+    State.deleteMany({}),
+    Branch.deleteMany({}),
     Customer.deleteMany({}),
     Account.deleteMany({}),
     Transaction.deleteMany({}),
@@ -38,8 +43,15 @@ async function seedDatabase() {
     AuditLog.deleteMany({})
   ]);
 
-  // 1. Seed RBAC Users
-  console.log("Seeding RBAC Users...");
+  // 0. Seed Organizational Hierarchy (5 States, 100 Branches)
+  console.log("Seeding Organizational Hierarchy (5 States, 100 Branches)...");
+  await State.insertMany(STATES_SEED);
+  const branchesSeed = buildBranchesSeed();
+  await Branch.insertMany(branchesSeed.map(({ churnWeight, ...b }) => b));
+  console.log(`✅ Seeded ${STATES_SEED.length} states and ${branchesSeed.length} branches`);
+
+  // 1. Seed Hierarchy-Aware RBAC Users
+  console.log("Seeding Hierarchy-Aware RBAC Users...");
   const salt = await bcrypt.genSalt(10);
   const users = [
     {
@@ -47,37 +59,138 @@ async function seedDatabase() {
       name: "Arjun Kapoor",
       email: "admin@bank.com",
       passwordHash: await bcrypt.hash("Admin@123", salt),
-      role: "ADMIN"
+      role: "ADMIN",
+      hierarchyLevel: "NATIONAL",
+      stateId: null,
+      branchId: null,
+      assignedPermissions: ["ALL"],
+      title: "National Administrator & Chief Risk Officer",
+      branch: "National Headquarters"
     },
     {
       userId: "USR-002",
       name: "Neha Sen",
       email: "analyst@bank.com",
       passwordHash: await bcrypt.hash("Analyst@123", salt),
-      role: "ANALYST"
+      role: "ANALYST",
+      hierarchyLevel: "NATIONAL",
+      stateId: null,
+      branchId: null,
+      assignedPermissions: ["ANALYTICS", "SIMULATOR", "REPORTS"],
+      title: "Senior National Risk Analyst",
+      branch: "National HQ Intelligence Unit"
     },
     {
       userId: "USR-003",
       name: "Vikram Malhotra",
       email: "manager@bank.com",
       passwordHash: await bcrypt.hash("Manager@123", salt),
-      role: "MANAGER"
+      role: "MANAGER",
+      hierarchyLevel: "BRANCH",
+      stateId: "ST-MH",
+      branchId: "BR-MH-001",
+      assignedPermissions: ["BRANCH_DASHBOARD", "CUSTOMERS", "RECOMMENDATIONS", "REPORTS"],
+      title: "Mumbai Branch Manager",
+      branch: "Fort Horniman Circle Branch"
+    },
+    {
+      userId: "USR-004",
+      name: "Kavya Murthy",
+      email: "ka.manager@bank.com",
+      passwordHash: await bcrypt.hash("State@123", salt),
+      role: "MANAGER",
+      hierarchyLevel: "STATE",
+      stateId: "ST-KA",
+      branchId: null,
+      assignedPermissions: ["STATE_DASHBOARD", "BRANCHES", "CUSTOMERS", "RECOMMENDATIONS", "REPORTS"],
+      title: "Karnataka State Manager",
+      branch: "Karnataka Regional HQ"
+    },
+    {
+      userId: "USR-005",
+      name: "Aditi Deshmukh",
+      email: "mh.manager@bank.com",
+      passwordHash: await bcrypt.hash("State@123", salt),
+      role: "MANAGER",
+      hierarchyLevel: "STATE",
+      stateId: "ST-MH",
+      branchId: null,
+      assignedPermissions: ["STATE_DASHBOARD", "BRANCHES", "CUSTOMERS", "RECOMMENDATIONS", "REPORTS"],
+      title: "Maharashtra State Manager",
+      branch: "Maharashtra Regional HQ"
+    },
+    {
+      userId: "USR-006",
+      name: "Rohan Kulkarni",
+      email: "blr.manager@bank.com",
+      passwordHash: await bcrypt.hash("Branch@123", salt),
+      role: "MANAGER",
+      hierarchyLevel: "BRANCH",
+      stateId: "ST-KA",
+      branchId: "BR-KA-001",
+      assignedPermissions: ["BRANCH_DASHBOARD", "CUSTOMERS", "RECOMMENDATIONS", "REPORTS"],
+      title: "Bengaluru Branch Manager",
+      branch: "Indiranagar 100ft Rd Branch"
+    },
+    {
+      userId: "USR-007",
+      name: "Sameer Gokhale",
+      email: "bom.manager@bank.com",
+      passwordHash: await bcrypt.hash("Branch@123", salt),
+      role: "MANAGER",
+      hierarchyLevel: "BRANCH",
+      stateId: "ST-MH",
+      branchId: "BR-MH-002",
+      assignedPermissions: ["BRANCH_DASHBOARD", "CUSTOMERS", "RECOMMENDATIONS", "REPORTS"],
+      title: "Mumbai BKC Branch Manager",
+      branch: "Bandra Kurla Complex Branch"
     }
   ];
   await User.insertMany(users);
-  console.log(`✅ Seeded ${users.length} RBAC users`);
+  console.log(`✅ Seeded ${users.length} hierarchy-aware RBAC users`);
 
-  // 2. Load and seed Customer records
+  // Pre-load CustomerFeatures to build churnMap for realistic branch assignment
+  let featData: any[] = [];
+  const churnMap = new Map<string, boolean>();
+  if (fs.existsSync(path.join(DATA_DIR, "customerFeatures.json"))) {
+    featData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "customerFeatures.json"), "utf8"));
+    for (const f of featData) {
+      churnMap.set(f.customerId, f.churn === 1 || f.predictedRiskLevel === "CRITICAL");
+    }
+  }
+
+  let assignments = new Map<string, { stateId: string; branchId: string }>();
+
+  // 2. Load and seed Customer records with organizational ownership
   if (fs.existsSync(path.join(DATA_DIR, "customers.json"))) {
     const custData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "customers.json"), "utf8"));
-    await Customer.insertMany(custData);
-    console.log(`✅ Seeded ${custData.length} customers`);
+    const needsAssignment = custData.some((c: any) => !c.stateId || !c.branchId);
+    if (needsAssignment) {
+      assignments = assignCustomersToHierarchy(custData, branchesSeed, churnMap);
+    }
+    const enrichedCustomers = custData.map((c: any) => {
+      const org = c.stateId && c.branchId ? { stateId: c.stateId, branchId: c.branchId } : assignments.get(c.customerId);
+      if (org) assignments.set(c.customerId, org);
+      return {
+        ...c,
+        stateId: org?.stateId || "ST-KA",
+        branchId: org?.branchId || "BR-KA-001"
+      };
+    });
+    const chunkSize = 5000;
+    for (let i = 0; i < enrichedCustomers.length; i += chunkSize) {
+      await Customer.insertMany(enrichedCustomers.slice(i, i + chunkSize));
+    }
+    console.log(`✅ Seeded ${enrichedCustomers.length} customers across ${branchesSeed.length} branches`);
   }
 
   // 3. Accounts
   if (fs.existsSync(path.join(DATA_DIR, "accounts.json"))) {
     const accData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "accounts.json"), "utf8"));
-    await Account.insertMany(accData);
+    const chunkSize = 5000;
+    for (let i = 0; i < accData.length; i += chunkSize) {
+      await Account.insertMany(accData.slice(i, i + chunkSize));
+    }
     console.log(`✅ Seeded ${accData.length} accounts`);
   }
 
@@ -105,11 +218,21 @@ async function seedDatabase() {
     console.log(`✅ Seeded ${txData.length} transactions`);
   }
 
-  // 7. Customer Features
-  if (fs.existsSync(path.join(DATA_DIR, "customerFeatures.json"))) {
-    const featData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "customerFeatures.json"), "utf8"));
-    await CustomerFeatures.insertMany(featData);
-    console.log(`✅ Seeded ${featData.length} customer feature records`);
+  // 7. Customer Features (enriched with stateId & branchId, chunked for 25k+ scale)
+  if (featData.length > 0) {
+    const enrichedFeatures = featData.map((f: any) => {
+      const org = f.stateId && f.branchId ? { stateId: f.stateId, branchId: f.branchId } : assignments.get(f.customerId);
+      return {
+        ...f,
+        stateId: org?.stateId || "ST-KA",
+        branchId: org?.branchId || "BR-KA-001"
+      };
+    });
+    const chunkSize = 5000;
+    for (let i = 0; i < enrichedFeatures.length; i += chunkSize) {
+      await CustomerFeatures.insertMany(enrichedFeatures.slice(i, i + chunkSize));
+    }
+    console.log(`✅ Seeded ${enrichedFeatures.length} customer feature records`);
   }
 
   // 8. Segments

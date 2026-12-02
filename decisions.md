@@ -547,3 +547,74 @@ Files Changed:
 
 Testing:
 Executed `./venv/bin/python3 -m pytest tests/ -v`, 15 passed in 15.15s.
+
+---
+
+## DECISION: Hierarchical Banking Intelligence Architecture (National → State → Branch → Customer)
+
+Date:
+2026-12-02
+
+Status:
+Accepted
+
+Context:
+The platform originally operated as a flat portfolio dashboard. Enterprise banking deployments require strict multi-level organizational visibility (National HQ, State/Regional HQ, and individual Bank Branches) with backend-enforced access isolation and drill-down navigation.
+
+Decision:
+1. Added `State` and `Branch` Mongoose models and indexed `stateId` and `branchId` references on `User`, `Customer`, and `CustomerFeatures`.
+2. Created `backend/src/middleware/hierarchy.ts` (`resolveHierarchyScope`, `resolveScopedFilter`, `canAccessState`, `canAccessBranch`, `canAccessCustomer`) to enforce scope server-side across all analytics, customer, recommendation, simulator, and CSV export endpoints.
+3. Added `/api/organization/*` and `/api/analytics/{national,state/:stateId,branch/:branchId}` endpoints computing churn rates strictly as `(Total Churned / Total Customers) * 100`.
+4. Built `NationalDashboard`, `StateDashboard`, `BranchDashboard`, `StatesDirectory`, `BranchesDirectory`, and `HierarchyBreadcrumb` in React.
+
+Alternatives Considered:
+- Client-side filtering only (rejected: violates RBAC security requirements; users could alter query params to view other states/branches).
+
+Impact:
+Unified single-engine analytics across 3 organizational levels with 6 hierarchy-aware demo accounts and 7 automated RBAC unit tests.
+
+Files Changed:
+- `backend/src/models/State.ts`, `Branch.ts`, `User.ts`, `Customer.ts`, `CustomerFeatures.ts`
+- `backend/src/middleware/hierarchy.ts`, `auth.ts`
+- `backend/src/services/organizationService.ts`, `hierarchicalAnalytics.ts`, `analyticsService.ts`
+- `backend/src/controllers/organizationController.ts`, `analyticsController.ts`, `customerController.ts`, `recommendationController.ts`, `simulatorController.ts`, `reportController.ts`
+- `frontend/src/pages/NationalDashboard.jsx`, `StateDashboard.jsx`, `BranchDashboard.jsx`, `StatesDirectory.jsx`, `BranchesDirectory.jsx`
+
+---
+
+## DECISION: Vectorized Batch ML Scoring & 25,000-Account Neutral Synthetic Dataset (<400MB Cloud Budget)
+
+Date:
+2026-12-02
+
+Status:
+Accepted
+
+Context:
+Scaling to 5 states and 100 branches required a larger, neutrally randomized dataset (~25,000 accounts) that stays under MongoDB Atlas free-tier storage limits (<400 MB) and computes Revenue at Risk and risk tiers directly from the trained ML models rather than static heuristics.
+
+Decision:
+1. Updated `ml-service/data_generator.py` to generate 25,000 neutral accounts across 5 states and 100 branches in compact JSON (`~50 MB` total on disk).
+2. Added `ml-service/score_dataset.py` to score all 25,000 records using the trained `BankShield-Hybrid` ensemble and `K-Means` artifacts (`predictedChurnProb`, `predictedRiskLevel`, `cluster`).
+3. Added `POST /predict/batch` in `ml-service/app/main.py` and wired `mlClientService.predictBatch` into `hierarchicalAnalytics.ts` so switching ML models in the UI dynamically recalculates risk counts and Revenue at Risk.
+
+Impact:
+Real ML-calculated Revenue at Risk (`₹29.92 Cr` on baseline `BankShield-Hybrid`) and live model switching across National, State, and Branch dashboards.
+
+---
+
+## DECISION: Minimalist Obsidian UI, Scroll-Linked 3D Showcase, and Unified `cmd.` Branding
+
+Date:
+2026-12-02
+
+Status:
+Accepted
+
+Context:
+The landing page and browser chrome contained template artifacts (ambient blur blobs, pulsing dots, fake browser bars) and inconsistent naming/favicon compared to the `cmd. - Churn Modeling & Decision Engine` identity.
+
+Decision:
+1. Replaced template clutter on `Landing.jsx` with `ScrollPrimitives.jsx` (`ScrollProgressBar`, `Perspective3DShowcase`, `FloatingScrollNav`, `ScrollReveal`) using `framer-motion` and respecting `prefers-reduced-motion`.
+2. Standardized branding to `cmd. - Churn Modeling & Decision Engine` across `index.html`, `favicon.svg`, `CmdLogo.jsx`, `Landing.jsx`, `Login.jsx`, `architecture.html`, and `server.ts`.
+3. Updated `frontend/Dockerfile` to serve production `dist/` via `nginx` with `/api/` reverse-proxying to `backend:5000`.

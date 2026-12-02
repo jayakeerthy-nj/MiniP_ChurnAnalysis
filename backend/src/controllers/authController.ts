@@ -41,7 +41,19 @@ export const authController = {
       return;
     }
 
-    const payload = { userId: user.userId, name: user.name, email: user.email, role: user.role };
+    const hierarchyLevel = user.hierarchyLevel || "NATIONAL";
+    const payload = {
+      userId: user.userId,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      hierarchyLevel,
+      stateId: user.stateId || null,
+      branchId: user.branchId || null,
+      assignedPermissions: user.assignedPermissions || [],
+      title: user.title,
+      branch: user.branch
+    };
     const accessToken = jwt.sign(payload, ENV.JWT_ACCESS_SECRET, { expiresIn: ENV.JWT_ACCESS_EXPIRES_IN as any });
     const refreshToken = jwt.sign(payload, ENV.JWT_REFRESH_SECRET, { expiresIn: ENV.JWT_REFRESH_EXPIRES_IN as any });
 
@@ -57,18 +69,14 @@ export const authController = {
       userName: user.name,
       role: user.role,
       action: "LOGIN",
-      success: true
+      success: true,
+      metadata: { hierarchyLevel, stateId: user.stateId || null, branchId: user.branchId || null }
     });
 
     res.json({
       success: true,
       accessToken,
-      user: {
-        userId: user.userId,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: payload
     });
   },
 
@@ -96,7 +104,18 @@ export const authController = {
         return;
       }
 
-      const payload = { userId: user.userId, name: user.name, email: user.email, role: user.role };
+      const payload = {
+        userId: user.userId,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        hierarchyLevel: user.hierarchyLevel || "NATIONAL",
+        stateId: user.stateId || null,
+        branchId: user.branchId || null,
+        assignedPermissions: user.assignedPermissions || [],
+        title: user.title,
+        branch: user.branch
+      };
       const newAccessToken = jwt.sign(payload, ENV.JWT_ACCESS_SECRET, { expiresIn: ENV.JWT_ACCESS_EXPIRES_IN as any });
       res.json({ success: true, accessToken: newAccessToken });
     } catch (e) {

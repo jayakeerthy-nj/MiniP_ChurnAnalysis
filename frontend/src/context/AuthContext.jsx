@@ -2,29 +2,71 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { authApi } from "../services/api";
 
 export const DEMO_PROFILES = {
-  "Chief Risk Officer": {
+  "National Admin": {
     email: "admin@bank.com",
     pass: "Admin@123",
     role: "ADMIN",
-    title: "Chief Risk Officer & Platform Admin",
+    hierarchyLevel: "NATIONAL",
+    stateId: null,
+    branchId: null,
+    title: "National Administrator & Chief Risk Officer",
     name: "Arjun Kapoor",
-    branch: "Executive Office"
+    branch: "National Headquarters"
   },
-  "Risk Analyst": {
+  "National Analyst": {
     email: "analyst@bank.com",
     pass: "Analyst@123",
     role: "ANALYST",
-    title: "Senior Risk & Churn Analyst",
-    name: "Priya Sharma",
-    branch: "HQ Intelligence Unit"
+    hierarchyLevel: "NATIONAL",
+    stateId: null,
+    branchId: null,
+    title: "Senior National Risk Analyst",
+    name: "Neha Sen",
+    branch: "National HQ Intelligence Unit"
   },
-  "Branch Manager": {
-    email: "manager@bank.com",
-    pass: "Manager@123",
+  "Karnataka State HQ": {
+    email: "ka.manager@bank.com",
+    pass: "State@123",
     role: "MANAGER",
-    title: "Regional Branch Manager",
-    name: "Vikram Mehta",
-    branch: "Mumbai Central - Tier 1"
+    hierarchyLevel: "STATE",
+    stateId: "ST-KA",
+    branchId: null,
+    title: "Karnataka State Manager",
+    name: "Kavya Murthy",
+    branch: "Karnataka Regional HQ"
+  },
+  "Maharashtra State HQ": {
+    email: "mh.manager@bank.com",
+    pass: "State@123",
+    role: "MANAGER",
+    hierarchyLevel: "STATE",
+    stateId: "ST-MH",
+    branchId: null,
+    title: "Maharashtra State Manager",
+    name: "Aditi Deshmukh",
+    branch: "Maharashtra Regional HQ"
+  },
+  "Bengaluru Branch": {
+    email: "blr.manager@bank.com",
+    pass: "Branch@123",
+    role: "MANAGER",
+    hierarchyLevel: "BRANCH",
+    stateId: "ST-KA",
+    branchId: "BR-KA-001",
+    title: "Bengaluru Branch Manager",
+    name: "Rohan Kulkarni",
+    branch: "Indiranagar 100ft Rd Branch"
+  },
+  "Mumbai Branch": {
+    email: "bom.manager@bank.com",
+    pass: "Branch@123",
+    role: "MANAGER",
+    hierarchyLevel: "BRANCH",
+    stateId: "ST-MH",
+    branchId: "BR-MH-002",
+    title: "Mumbai BKC Branch Manager",
+    name: "Sameer Gokhale",
+    branch: "Bandra Kurla Complex Branch"
   }
 };
 
@@ -92,10 +134,13 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem("aegis_access_token", mockToken);
         setToken(mockToken);
         setUser({
-          userId: `USR-${matched.role}`,
+          userId: `USR-${matched.role}-${matched.hierarchyLevel}`,
           name: matched.name,
           email: matched.email,
           role: matched.role,
+          hierarchyLevel: matched.hierarchyLevel,
+          stateId: matched.stateId,
+          branchId: matched.branchId,
           title: matched.title,
           branch: matched.branch
         });
@@ -112,6 +157,13 @@ export const AuthProvider = ({ children }) => {
     const profile = DEMO_PROFILES[profileKey];
     if (!profile) return false;
     return loginWithCredentials(profile.email, profile.pass);
+  };
+
+  const switchProfile = async (profileKey) => {
+    const profile = DEMO_PROFILES[profileKey];
+    if (profile) {
+      await loginWithCredentials(profile.email, profile.pass);
+    }
   };
 
   const switchRole = async (targetRole) => {
@@ -133,13 +185,19 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const hierarchyLevel =
+    user?.hierarchyLevel ||
+    (user?.branchId ? "BRANCH" : user?.stateId ? "STATE" : "NATIONAL");
+
   const value = {
     user,
     token,
     loading,
     error,
+    hierarchyLevel,
     loginWithCredentials,
     loginDemoProfile,
+    switchProfile,
     switchRole,
     logout,
     isAuthenticated: !!token && !!user

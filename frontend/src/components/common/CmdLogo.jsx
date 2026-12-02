@@ -24,12 +24,12 @@ export const CmdLogo = ({ size = "md", showSubtitle = true, className = "" }) =>
           }`}
         >
           <span className="text-[11px] text-neutral-200 font-sans font-semibold uppercase tracking-widest ml-1 hidden sm:inline">
-            Risk & Churn
+            Churn Modeling
           </span>
         </div>
         {showSubtitle && !isSmall && (
           <div className="text-[9.5px] text-neutral-400 font-mono uppercase tracking-wider">
-            Decision Engine
+            &amp; Decision Engine
           </div>
         )}
       </div>

@@ -6,8 +6,8 @@ Before making ANY change to this project, the AI agent or developer MUST read `r
 
 ## 1. PROJECT IDENTITY
 
-- **Project:** Banking Customer Risk & Churn Analytics
-- **Purpose:** A professional banking analytics platform combining:
+- **Project:** `cmd. - Churn Modeling & Decision Engine` (Hierarchical Banking Customer Risk & Churn Analytics)
+- **Purpose:** A multi-level institutional banking analytics platform (`National HQ → State / Regional HQ → Bank Branches → Customers`) combining:
   - Data Analytics
   - Data Visualization
   - Machine Learning
@@ -33,7 +33,7 @@ Backend  -> Gemini
 ```
 
 ### Core Services:
-- `frontend` (Next.js App Router)
+- `frontend` (React 18 + Vite 8 + JavaScript JSX + Tailwind CSS + Framer Motion)
 - `backend` (Express/TypeScript REST API)
 - `ml-service` (FastAPI Python Engine)
 - `MongoDB` (Database)
@@ -48,19 +48,19 @@ Do not introduce unnecessary services.
 Respect the existing tech stack:
 
 ### Frontend:
-- Next.js (App Router)
-- TypeScript
+- React 18 + Vite 8 (JavaScript JSX)
 - Tailwind CSS
+- Framer Motion (for scroll-linked & reduced-motion-safe transitions)
 - Recharts
-- Existing UI components
+- Existing UI components (`lowercase` imports from `components/ui/`)
 - Existing icon library (`lucide-react`)
 
 ### Backend:
 - Node.js
 - Express
 - TypeScript
-- Mongoose
-- JWT
+- Mongoose (including `State`, `Branch`, `User`, `Customer`, `CustomerFeatures`, etc.)
+- JWT + `resolveHierarchyScope` middleware (`NATIONAL` | `STATE` | `BRANCH`)
 - bcrypt
 - Zod (where appropriate)
 - Helmet
@@ -72,7 +72,7 @@ Respect the existing tech stack:
 - Pandas
 - NumPy
 - Scikit-learn
-- XGBoost
+- XGBoost, CatBoost, LightGBM (`BankShield-Hybrid` ensemble + `POST /predict/batch`)
 - SHAP
 - Joblib
 
@@ -471,15 +471,15 @@ If any change impacts setup or execution workflows, update `README.md` immediate
 Do NOT mark a task as "fixed" or "complete" unless verified through execution.
 
 Recommended verification steps:
-- TypeScript compilation (`tsc --noEmit`)
-- Next.js build / dev execution
+- TypeScript compilation (`npm --prefix backend run build`)
+- Vite production build (`npm --prefix frontend run build` / `npm run build`)
 - Express backend startup & endpoint responses
-- FastAPI ML service execution (`pytest` / direct API calls)
-- Live MongoDB database connection & queries
-- End-to-end authentication flow
-- Dynamic ML prediction & What-If simulation execution
+- Hierarchy & RBAC unit tests (`npm --prefix backend run test:unit`)
+- FastAPI ML service execution (`npm run test:ml`)
+- Live MongoDB database connection & queries (`npm run test:backend`)
+- End-to-end authentication flow & organizational scope isolation
+- Dynamic ML prediction, batch scoring, & What-If simulation execution
 - Gemini service fallback behavior under invalid API keys
-- Automated test scripts (`npm run test`)
 
 Simulate fresh clone setup whenever modifying dependencies or configuration files.
 

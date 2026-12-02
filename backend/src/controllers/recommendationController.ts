@@ -1,29 +1,45 @@
 import { Request, Response } from "express";
 import { CustomerFeatures } from "../models/CustomerFeatures.js";
 import { Customer } from "../models/Customer.js";
+import { resolveScopedFilter } from "../middleware/hierarchy.js";
 
 export const recommendationController = {
   async getRecommendations(req: Request, res: Response): Promise<void> {
+    const scoped = await resolveScopedFilter(
+      req.orgScope!,
+      req.query.stateId as string | undefined,
+      req.query.branchId as string | undefined
+    );
+    if (!scoped.allowed) {
+      res.status(403).json({ success: false, error: scoped.error });
+      return;
+    }
+    const orgFilter = scoped.filter;
+
     // 1. Service Recovery Candidates: Churn risk > 65% AND unresolvedComplaints > 0
     const serviceRecovery = await CustomerFeatures.find({
+      ...orgFilter,
       predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] },
       unresolvedComplaints: { $gt: 0 }
     }).sort({ currentBalance: -1 }).limit(10);
 
     // 2. High Balance RM Outreach: Balance > 500,000 AND risk >= HIGH
     const rmOutreach = await CustomerFeatures.find({
+      ...orgFilter,
       currentBalance: { $gte: 500000 },
       predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] }
     }).sort({ currentBalance: -1 }).limit(10);
 
     // 3. Digital Engagement Campaign: Digital usage < 40% AND risk >= MEDIUM
     const digitalCampaign = await CustomerFeatures.find({
+      ...orgFilter,
       digitalUsagePercentage: { $lt: 40 },
       predictedRiskLevel: { $in: ["MEDIUM", "HIGH", "CRITICAL"] }
     }).sort({ transactionsPerMonth: 1 }).limit(10);
 
     // 4. Product Expansion Defense: Products <= 2 AND risk >= HIGH
     const productDefense = await CustomerFeatures.find({
+      ...orgFilter,
       numberOfProducts: { $lte: 2 },
       predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] }
     }).sort({ currentBalance: -1 }).limit(10);

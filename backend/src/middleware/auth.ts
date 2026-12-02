@@ -7,12 +7,25 @@ export interface AuthUser {
   name: string;
   email: string;
   role: "ADMIN" | "ANALYST" | "MANAGER";
+  hierarchyLevel?: "NATIONAL" | "STATE" | "BRANCH";
+  stateId?: string | null;
+  branchId?: string | null;
+  assignedPermissions?: string[];
+  title?: string;
+  branch?: string;
+}
+
+export interface OrgScope {
+  level: "NATIONAL" | "STATE" | "BRANCH";
+  stateId: string | null;
+  branchId: string | null;
 }
 
 declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      orgScope?: OrgScope;
     }
   }
 }

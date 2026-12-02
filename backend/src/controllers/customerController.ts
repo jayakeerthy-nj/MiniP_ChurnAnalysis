@@ -8,6 +8,7 @@ import { DigitalInteraction } from "../models/DigitalInteraction.js";
 import { mlClientService } from "../services/mlClientService.js";
 import { geminiService } from "../services/geminiService.js";
 import { logAudit } from "../middleware/audit.js";
+import { resolveScopedFilter, canAccessCustomer } from "../middleware/hierarchy.js";
 
 export const customerController = {
   async getCustomers(req: Request, res: Response): Promise<void> {
@@ -17,9 +18,19 @@ export const customerController = {
     const limit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 15 : parsedLimit));
     const skip = (page - 1) * limit;
 
-    const { search, risk, segment, city, minBalance, maxBalance, minEngagement, maxEngagement, sortBy, sortOrder } = req.query;
+    const { search, risk, segment, city, stateId, branchId, minBalance, maxBalance, minEngagement, maxEngagement, sortBy, sortOrder } = req.query;
 
-    const matchStage: Record<string, any> = {};
+    const scoped = await resolveScopedFilter(
+      req.orgScope!,
+      stateId as string | undefined,
+      branchId as string | undefined
+    );
+    if (!scoped.allowed) {
+      res.status(403).json({ success: false, error: scoped.error });
+      return;
+    }
+
+    const matchStage: Record<string, any> = { ...scoped.filter };
 
     if (risk && risk !== "ALL") {
       matchStage["features.predictedRiskLevel"] = risk;
@@ -104,6 +115,8 @@ export const customerController = {
                 creditScore: 1,
                 tenureMonths: 1,
                 accountStatus: 1,
+                stateId: 1,
+                branchId: 1,
                 currentBalance: "$features.currentBalance",
                 numberOfProducts: "$features.numberOfProducts",
                 transactionsPerMonth: "$features.transactionsPerMonth",
@@ -142,6 +155,10 @@ export const customerController = {
     const customer = await Customer.findOne({ customerId: id });
     if (!customer) {
       res.status(404).json({ success: false, error: "Customer not found" });
+      return;
+    }
+    if (!canAccessCustomer(req.orgScope!, customer)) {
+      res.status(403).json({ success: false, error: "Forbidden: Customer belongs to a branch outside your organizational scope." });
       return;
     }
 
@@ -258,6 +275,10 @@ export const customerController = {
       res.status(404).json({ success: false, error: "Customer not found" });
       return;
     }
+    if (!canAccessCustomer(req.orgScope!, customer)) {
+      res.status(403).json({ success: false, error: "Forbidden: Customer belongs to a branch outside your organizational scope." });
+      return;
+    }
 
     const features = await CustomerFeatures.findOne({ customerId: id });
     const prediction = features ? await mlClientService.predictChurn(features.toObject()) : null;
@@ -274,6 +295,15 @@ export const customerController = {
   async predictCustomerLive(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
     const { modelId, combinedModels } = req.body;
+    const customer = await Customer.findOne({ customerId: id }).select("customerId stateId branchId");
+    if (!customer) {
+      res.status(404).json({ success: false, error: "Customer not found" });
+      return;
+    }
+    if (!canAccessCustomer(req.orgScope!, customer)) {
+      res.status(403).json({ success: false, error: "Forbidden: Customer belongs to a branch outside your organizational scope." });
+      return;
+    }
     const features = await CustomerFeatures.findOne({ customerId: id });
     if (!features) {
       res.status(404).json({ success: false, error: "Customer features not found" });

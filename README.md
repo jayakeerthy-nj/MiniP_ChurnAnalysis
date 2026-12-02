@@ -1,30 +1,29 @@
-# Banking Customer Risk & Churn Analytics
+# cmd. - Churn Modeling & Decision Engine
 
-**Banking Risk Intelligence** is an enterprise analytics and decision platform for retail banking institutions. It monitors, predicts, and mitigates customer attrition using machine learning, behavioral segmentation, and SHAP explainability.
-
----
-
-## 1. Project Overview
-
-Retail banks lose significant revenue when customers close accounts or transfer balances to competitors. Traditional rule-based early-warning systems lack the precision to identify and prioritize high-value at-risk customers. 
-
-This platform uses calibrated machine learning models to predict churn probability for every customer, explain the underlying behavioral drivers using SHAP values, and surface prescriptive retention recommendations to relationship managers and risk committees.
+**cmd.** is a hierarchical, multi-level institutional banking customer risk and churn intelligence platform (**National HQ → State / Regional HQ → Bank Branches → Customers**). It monitors attrition, quantifies Revenue at Risk, explains risk drivers via SHAP, and surfaces prescriptive retention strategies using the **BankShield-Hybrid** ML engine.
 
 ---
 
+## 1. Project Overview & Organizational Hierarchy
+
+The platform enforces a single analytics engine across three organizational visibility levels:
+
+1. **National Headquarters (`NATIONAL`)**: Organization-wide KPIs across India, state-wise churn heatmap, state comparisons, top 10 highest-churn branches, national segmentation, and drill-down into any state or branch.
+2. **State / Regional Headquarters (`STATE`)**: Scoped to an assigned state (e.g., Karnataka, Maharashtra), branch-wise churn & revenue-at-risk comparisons, top 5 highest-churn branches, branch rankings, and drill-down into state branches.
+3. **Bank Branches (`BRANCH`)**: Scoped to a single branch, branch KPIs, risk & churn probability distributions, monthly trends, top at-risk customers, Customer 360 profiles, and retention playbooks.
 
 ---
 
-## 1.1 BankShield-Hybrid Framework
+## 1.1 BankShield-Hybrid ML Framework
 
-The predictive core of this platform runs **BankShield-Hybrid**: a multi-model stacking ensemble framework designed specifically for banking churn prediction:
+The predictive core runs **BankShield-Hybrid**: a 5-fold stratified stacking ensemble:
 
-- **Base Learners**: Complementary gradient-boosted decision trees (**XGBoost**, **CatBoost**, and **LightGBM**).
-- **Meta-Learner**: Out-of-fold trained **Logistic Regression** meta-classifier combining base probability vectors.
-- **Probability Calibration**: **Platt Scaling** (cross-validated Sigmoid) to ensure predicted probabilities match empirical churn rates across all 4 risk tiers (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`).
-- **Feature Space**: 39 features (29 core banking features preserved for backward compatibility + 10 interaction & velocity indices).
-- **Explainability**: Customer-level **SHAP TreeExplainer** attribution identifying top risk-increasing and protective factors.
-- **Graceful Fallback**: Automatic failover to standalone XGBoost (`model.joblib`) or internal backend heuristic if the ensemble or microservice is temporarily offline.
+- **Base Learners**: **XGBoost**, **CatBoost**, and **LightGBM**
+- **Meta-Learner & Calibration**: **Logistic Regression** + **Platt Scaling** (sigmoid)
+- **Feature Space**: 39 features (29 core banking features + 10 derived interaction & velocity ratios)
+- **Explainability**: Customer-level **SHAP TreeExplainer** attribution
+- **Clustering**: **K-Means** customer segmentation across 5 behavioral cohorts
+- **Vectorized Batch Scoring**: `POST /predict/batch` computes live risk tiers and Revenue at Risk across all selectable models (`bankshield_hybrid`, `xgboost`, `catboost`, `lightgbm`, `random_forest`, `logistic_regression`, and 2-model combinations)
 
 ### Benchmark Summary (Held-Out Test Set, N=2,000)
 
@@ -39,192 +38,122 @@ The predictive core of this platform runs **BankShield-Hybrid**: a multi-model s
 
 *Detailed reports: [Model Audit](ml-service/docs/MODEL_AUDIT.md) | [Model Evaluation](ml-service/docs/MODEL_EVALUATION.md) | [Architecture](ml-service/docs/BANKSHIELD_ARCHITECTURE.md)*
 
+---
+
 ## 2. Tech Stack
 
-- **Frontend**: **React.js (v18)** + **JavaScript (JSX)** + **Vite** + **Tailwind CSS** + **Recharts** + **Lucide React** (Port `5173`)
-- **Backend**: **Node.js** + **Express** + **TypeScript** + **Mongoose** (Port `5001` - prevents conflict with macOS AirPlay on `5000`)
-- **ML Service (BankShield-Hybrid)**: **Python** + **FastAPI** + **XGBoost** + **CatBoost** + **LightGBM** + **Scikit-Learn** + **SHAP** (Port `8000`)
-- **Database**: **MongoDB** (Local or MongoDB Atlas)
-- **AI Synthesis**: **Google Gemini API** (invoked exclusively via backend server)
+- **Frontend**: React 18 + JavaScript (JSX) + Vite 8 + Tailwind CSS + Framer Motion + Recharts + Lucide React (Dev: `5173`, Docker/Nginx: `3001:3000`)
+- **Backend**: Node.js + Express + TypeScript + Mongoose + JWT + Zod (Dev: `5000`/`5001`, Docker: `5001:5000`)
+- **ML Service**: Python 3.9+ + FastAPI + XGBoost + CatBoost + LightGBM + Scikit-Learn + SHAP (Dev: `8000`, Docker: `8001:8000`)
+- **Database**: MongoDB / MongoDB Atlas (`State`, `Branch`, `User`, `Customer`, `CustomerFeatures`, `Account`, `Transaction`, `Complaint`, `DigitalInteraction`, `Prediction`, `Segment`, `ModelVersion`, `AuditLog`)
+- **AI Synthesis**: Google Gemini API (backend-only with rule-based fallback)
 
 ---
 
-## 3. Architecture
+## 3. Repository Structure
 
 ```
-                                 USERS
-                                   |
-                                   v
-                       +-----------------------+
-                       |   REACT FRONTEND      |
-                       |   React 18 + Vite     |  Port 5173
-                       +-----------+-----------+
-                                   | /api/*
-                                   v
-                       +-----------------------+
-                       |    BACKEND SERVER     |
-                       | Express + TypeScript  |  Port 5001
-                       +---+-------+-------+---+
-                           |       |       |
-                           v       |       v
-                      MongoDB      |   Gemini AI
-                    (Mongoose)     |   (via Backend)
-                                   v
-                       +-----------------------+
-                       |   PYTHON ML SERVICE   |
-                       |  BankShield-Hybrid    |  Port 8000
-                       |  Stacking Ensemble    |
-                       |  XGB + CatBoost + LGB |
-                       |  Platt Calibrated     |
-                       |  SHAP + K-Means       |
-                       +-----------------------+
-```
-
----
-
-## 4. Repository Structure
-
-```
-banking-churn-analytics/
-├── frontend/                     # React.js + JavaScript + Vite Application
-│   ├── public/
-│   │   └── favicon.svg           # Banking Risk Intelligence Favicon
+miniP/
+├── frontend/
+│   ├── public/                   # favicon.svg (cmd. mark), architecture.html
 │   ├── src/
-│   │   ├── assets/               # Static assets
 │   │   ├── components/
-│   │   │   ├── layout/           # Sidebar, Header, PageHeader
-│   │   │   ├── dashboard/        # KPIGrid, RiskOverview, ChurnTrend, SegmentOverview, HighRiskCustomers
+│   │   │   ├── common/           # CmdLogo, ModelSelector, ErrorBanner, ErrorBoundary
+│   │   │   ├── hierarchy/        # HierarchyMetricsGrid
+│   │   │   ├── layout/           # Sidebar, Header, HierarchyBreadcrumb, PageHeader
+│   │   │   ├── motion/           # ScrollPrimitives (ScrollProgressBar, Perspective3DShowcase, FloatingScrollNav)
+│   │   │   ├── dashboard/        # KPIGrid, RiskOverview, ChurnTrend, HighRiskCustomers, QuickActions
 │   │   │   ├── customers/        # CustomerTable, CustomerCard, CustomerRiskBadge
 │   │   │   ├── charts/           # ChurnChart, RiskChart, SegmentChart, EngagementChart
-│   │   │   └── ui/               # Button, Card, Badge, Modal, Table, Loading
-│   │   ├── pages/                # Login, Dashboard, Customers, CustomerDetail, Segments, Risk, ChurnAnalytics, Recommendations, Simulator, Reports, Admin
-│   │   ├── services/
-│   │   │   └── api.js            # Central Axios API client
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx   # Authentication and session state
-│   │   ├── hooks/                # useDebounce, custom utility hooks
-│   │   ├── utils/                # formatters (currency, percent, dates, risk levels)
-│   │   ├── App.jsx               # React Router routes and Protected Route guards
-│   │   ├── main.jsx              # React DOM entry point
-│   │   └── index.css             # Dark theme design system tokens
-│   ├── index.html                # Vite HTML root
-│   ├── package.json              # Frontend dependencies
-│   ├── vite.config.js            # Vite bundler & API reverse proxy configuration
-│   └── tailwind.config.js        # Dark enterprise theme tokens
-│
-├── backend/                      # Node.js + Express + TypeScript Backend
+│   │   │   └── ui/               # button, card, badge, Modal, Table, Loading
+│   │   ├── pages/                # Landing, Login, Dashboard, NationalDashboard, StateDashboard, BranchDashboard,
+│   │   │                         # StatesDirectory, BranchesDirectory, Customers, CustomerDetail, Segments,
+│   │   │                         # Risk, ChurnAnalytics, Recommendations, Simulator, Reports, Admin
+│   │   ├── context/              # AuthContext, ModelContext
+│   │   └── services/api.js       # Axios API client (with organizationApi & analyticsApi)
+│   ├── nginx.conf                # Production SPA + /api reverse proxy
+│   └── Dockerfile
+├── backend/
 │   ├── src/
-│   │   ├── config/               # Database and environment configs
-│   │   ├── controllers/          # Business logic controllers
-│   │   ├── middleware/           # Auth, RBAC, error handlers
-│   │   ├── models/               # Mongoose schemas (Customer, User, AuditLog, etc.)
-│   │   ├── routes/               # Express API route declarations
-│   │   ├── services/             # ML, Gemini, Customer, and Analytics services
-│   │   └── server.ts             # Express server entry point
-│   └── package.json
-│
-├── ml-service/                   # Python + FastAPI Machine Learning Engine
-│   ├── app/                      # FastAPI application routes and schemas
-│   ├── artifacts/                # Trained XGBoost, scaler, and K-Means models
-│   ├── training/                 # Model training and validation pipelines
-│   └── requirements.txt
-│
-├── data/                         # Seed data and dataset definitions
-├── package.json                  # Root workspace script orchestrator
-└── README.md
+│   │   ├── config/               # env.ts, db.ts
+│   │   ├── middleware/           # auth.ts, rbac.ts, hierarchy.ts, audit.ts, errorHandler.ts
+│   │   ├── models/               # State, Branch, User, Customer, CustomerFeatures, Account, etc.
+│   │   ├── services/             # analyticsService, hierarchicalAnalytics, organizationService, mlClientService, geminiService
+│   │   ├── controllers/          # auth, organization, analytics, customer, recommendation, simulator, report, admin
+│   │   ├── routes/               # Express route modules
+│   │   ├── scripts/              # organizationData.ts, seed.ts, migrateHierarchy.ts
+│   │   └── tests/                # hierarchy.test.ts (unit/RBAC), api.test.ts (MongoDB integration)
+│   └── Dockerfile
+├── ml-service/
+│   ├── app/                      # FastAPI app (main.py) & feature pipeline
+│   ├── artifacts/                # Trained ensemble, scaler, K-Means, SHAP, thresholds
+│   ├── training/                 # train.py
+│   ├── data_generator.py         # Neutral 25,000-account hierarchical dataset generator
+│   ├── score_dataset.py          # Vectorized ML scoring across data/customerFeatures.json
+│   ├── tests/test_ml.py          # 15 pytest specs
+│   └── Dockerfile
+├── data/                         # 25k synthetic dataset (~50 MB on disk, <400 MB Atlas budget)
+├── docker-compose.yml
+├── decisions.md
+└── rules.md
 ```
 
 ---
 
-## 5. Security & Role-Based Access Control (RBAC)
+## 4. Hierarchy-Aware RBAC & Demo Accounts
 
-The system enforces authentication using JWT tokens and role authorizations:
+Organizational scope is resolved server-side from the authenticated user's JWT (`resolveHierarchyScope`) and enforced across analytics, customers, CSV exports, simulations, and AI summaries:
 
-| Role | Default Email | Password | Permissions |
-|------|---------------|----------|-------------|
-| **ADMIN** | `admin@bank.com` | `Admin@123` | Full administrative control, Model telemetry, User management, Audit logs, Dataset ingestion |
-| **ANALYST** | `analyst@bank.com` | `Analyst@123` | Full analytics access, Customer 360, Segments, Simulator, Recommendations, Reports |
-| **MANAGER** | `manager@bank.com` | `Manager@123` | Customer explorer, Customer 360, Watchlists, Retention Playbooks, Reports |
+| Profile | Email | Password | Role | Hierarchy Level | Scope |
+|---|---|---|---|---|---|
+| **National Administrator** | `admin@bank.com` | `Admin@123` | `ADMIN` | `NATIONAL` | All 5 states, 100 branches |
+| **National Risk Analyst** | `analyst@bank.com` | `Analyst@123` | `ANALYST` | `NATIONAL` | All 5 states, 100 branches |
+| **Karnataka State Manager** | `ka.manager@bank.com` | `State@123` | `MANAGER` | `STATE` | `ST-KA` (20 branches) |
+| **Maharashtra State Manager** | `mh.manager@bank.com` | `State@123` | `MANAGER` | `STATE` | `ST-MH` (20 branches) |
+| **Bengaluru Branch Manager** | `blr.manager@bank.com` | `Branch@123` | `MANAGER` | `BRANCH` | `BR-KA-001` |
+| **Mumbai BKC Branch Manager** | `bom.manager@bank.com` | `Branch@123` | `MANAGER` | `BRANCH` | `BR-MH-002` |
 
 ---
 
-## 6. Installation & Setup
+## 5. Setup & Running
 
-### Prerequisites
-- **Node.js**: v18 or higher
-- **npm**: v9 or higher
-- **Python**: v3.9 or higher (for ML service)
-- **MongoDB**: Local instance running on `mongodb://localhost:27017/banking_churn` or MongoDB Atlas URI
-- **macOS Requirement**: `brew install libomp` (required for Apple Silicon XGBoost OpenMP acceleration)
-
-### 1. Clone & Install Root Dependencies
+### Local Development
 ```bash
-git clone <repo-url>
-cd MiniP_ChurnAnalysis
 npm run install:all
-```
-
-### 2. Configure Environment Variables
-
-**Root / Backend (`.env` and `backend/.env`):**
-```bash
 cp .env.example .env
-```
-```env
-PORT=5001
-MONGODB_URI=mongodb://localhost:27017/banking_churn
-JWT_ACCESS_SECRET=your_jwt_access_secret_key_here
-JWT_REFRESH_SECRET=your_jwt_refresh_secret_key_here
-ML_SERVICE_URL=http://localhost:8000
-GEMINI_API_KEY=your_gemini_api_key_optional
-```
-
-**Frontend (`frontend/.env`):**
-```bash
 cp frontend/.env.example frontend/.env
-```
-```env
-VITE_API_URL=http://localhost:5001
-```
 
-### 3. Setup Python ML Microservice
-```bash
-cd ml-service
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-cd ..
-```
-
-### 4. Start Database & Seed Data
-Start the MongoDB database container using Docker (or connect directly to MongoDB Atlas in `.env`):
-```bash
-docker-compose up -d mongodb
-```
-
-Seed the database with initial customer records, transactions, and user accounts:
-```bash
+# Seed 5 states, 100 branches, 7 demo users, and 25,000 ML-scored accounts
 npm run seed
-```
 
----
-
-## 7. Running the Platform
-
-### Run All Services Simultaneously
-```bash
+# Start ML Service (8000), Backend (5000/5001), and Frontend (5173)
 npm run dev
 ```
-This concurrently starts:
-- **ML Service** on `http://localhost:8000`
-- **Backend API** on `http://localhost:5001`
-- **React Frontend** on `http://localhost:5173`
+
+To backfill an existing database without wiping it:
+```bash
+npm --prefix backend run migrate:hierarchy
+```
+
+To regenerate the 25,000-account dataset and re-score with trained ML models:
+```bash
+ml-service/venv/bin/python3 ml-service/data_generator.py
+```
+
+### Docker Compose
+```bash
+docker compose up --build -d
+# Frontend: http://localhost:3001
+# Backend:  http://localhost:5001/api/health
+# ML:       http://localhost:8001/health
+```
+
 ---
 
-## 8. Build & Verification
-
-To verify full system compilation:
+## 6. Build & Verification
 ```bash
-npm run build
+npm run build                        # TypeScript (backend) + Vite (frontend)
+npm --prefix backend run test:unit   # Hierarchy & RBAC unit tests (7 tests)
+npm run test:ml                      # ML service pytest suite (15 tests)
+npm run test:backend                 # Live MongoDB integration suite
 ```
-This compiles backend TypeScript (`tsc`) and builds the React Vite production bundle (`dist/`).

@@ -8,6 +8,8 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "seed": "tsx src/scripts/seed.ts",
+    "migrate:hierarchy": "tsx src/scripts/migrateHierarchy.ts",
+    "test:unit": "tsx --test src/tests/hierarchy.test.ts",
     "test": "tsx --test src/tests/api.test.ts"
   },
   "dependencies": {

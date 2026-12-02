@@ -204,5 +204,28 @@ export const mlClientService = {
       console.warn("ML metrics fallback:", err.message);
       return null;
     }
+  },
+
+  async predictBatch(
+    customers: Record<string, any>[],
+    modelId?: string,
+    combinedModels?: string[]
+  ): Promise<{
+    predictions: { customerId: string; churnProbability: number; riskLevel: string }[];
+    summary: { totalCustomers: number; highRiskCount: number; criticalRiskCount: number; revenueAtRisk: number };
+    modelId: string;
+  } | null> {
+    if (!customers || customers.length === 0) return null;
+    try {
+      const payload: Record<string, any> = { customers };
+      if (modelId) payload.modelId = modelId;
+      if (combinedModels && combinedModels.length > 0) payload.combinedModels = combinedModels;
+
+      const response = await client.post("/predict/batch", payload, { timeout: 25000 });
+      return response.data;
+    } catch (err: any) {
+      console.warn("ML batch prediction unavailable:", err.message);
+      return null;
+    }
   }
 };

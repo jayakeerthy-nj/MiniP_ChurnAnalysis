@@ -409,6 +409,12 @@ class SimulationRequest(BaseModel):
     combinedModels: Optional[List[str]] = None
 
 
+class BatchPredictionRequest(BaseModel):
+    customers: List[Dict[str, Any]]
+    modelId: Optional[str] = "bankshield_hybrid"
+    combinedModels: Optional[List[str]] = None
+
+
 @app.get("/health")
 def health_check():
     return {
@@ -728,5 +734,99 @@ def get_customer_segment(payload: CustomerFeatureVector):
             "clusterId": cluster_id,
             "segment": matched or {"label": f"Cluster {cluster_id}"}
         }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/predict/batch")
+def predict_batch(payload: BatchPredictionRequest):
+    """Vectorized ML scoring for a batch of customers using the selected model or combination."""
+    try:
+        if not payload.customers:
+            return {
+                "predictions": [],
+                "summary": {
+                    "totalCustomers": 0,
+                    "highRiskCount": 0,
+                    "criticalRiskCount": 0,
+                    "revenueAtRisk": 0.0,
+                },
+                "modelId": payload.modelId or "bankshield_hybrid",
+            }
+
+        df_raw = pd.DataFrame(payload.customers)
+        if feature_pipeline and len(feature_cols) > 29:
+            for col in ORIGINAL_FEATURE_COLS:
+                if col not in df_raw.columns:
+                    df_raw[col] = 0.0
+                else:
+                    df_raw[col] = pd.to_numeric(df_raw[col], errors="coerce").fillna(0.0)
+            X_df = feature_pipeline.extract_features(df_raw.copy())[feature_cols]
+        else:
+            for col in feature_cols:
+                if col not in df_raw.columns:
+                    df_raw[col] = 0.0
+                else:
+                    df_raw[col] = pd.to_numeric(df_raw[col], errors="coerce").fillna(0.0)
+            X_df = df_raw[feature_cols]
+
+        target_model = payload.modelId or "bankshield_hybrid"
+        combined = payload.combinedModels
+
+        if combined and len(combined) > 0:
+            if "bankshield_hybrid" in combined or len(combined) > 2:
+                raise HTTPException(status_code=400, detail="Invalid model combination")
+            probs_list = []
+            for m in combined:
+                m_obj = STANDALONE_MODELS.get(m)
+                if m_obj is None:
+                    raise HTTPException(status_code=400, detail=f"Model '{m}' not available")
+                probs_list.append(m_obj.predict_proba(X_df)[:, 1])
+            probs = np.mean(probs_list, axis=0)
+        elif target_model == "bankshield_hybrid" and ensemble_available:
+            base_preds = np.column_stack([
+                ensemble_models["xgboost"].predict_proba(X_df)[:, 1],
+                ensemble_models["catboost"].predict_proba(X_df)[:, 1],
+                ensemble_models["lightgbm"].predict_proba(X_df)[:, 1],
+            ])
+            probs = calibrator.predict_proba(base_preds)[:, 1]
+        elif target_model in STANDALONE_MODELS and STANDALONE_MODELS[target_model] is not None:
+            probs = STANDALONE_MODELS[target_model].predict_proba(X_df)[:, 1]
+        else:
+            probs = model.predict_proba(X_df)[:, 1]
+
+        predictions = []
+        high_cnt = 0
+        crit_cnt = 0
+        rev_at_risk = 0.0
+
+        for idx, cust in enumerate(payload.customers):
+            p = round(float(probs[idx]), 4)
+            lvl = get_risk_level(p)
+            bal = _safe_float(cust.get("currentBalance", 0))
+            if lvl == "HIGH":
+                high_cnt += 1
+                rev_at_risk += bal
+            elif lvl == "CRITICAL":
+                crit_cnt += 1
+                rev_at_risk += bal
+            predictions.append({
+                "customerId": cust.get("customerId"),
+                "churnProbability": p,
+                "riskLevel": lvl,
+            })
+
+        return {
+            "predictions": predictions,
+            "summary": {
+                "totalCustomers": len(predictions),
+                "highRiskCount": high_cnt,
+                "criticalRiskCount": crit_cnt,
+                "revenueAtRisk": round(rev_at_risk, 2),
+            },
+            "modelId": target_model,
+        }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -11,6 +11,8 @@ export interface ICustomer extends Document {
   creditScore: number;
   tenureMonths: number;
   accountStatus: "ACTIVE" | "CHURNED" | "DORMANT";
+  stateId?: string;
+  branchId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -26,8 +28,13 @@ const CustomerSchema = new Schema<ICustomer>({
   creditScore: { type: Number, required: true, index: true },
   tenureMonths: { type: Number, required: true, index: true },
   accountStatus: { type: String, enum: ["ACTIVE", "CHURNED", "DORMANT"], default: "ACTIVE", index: true },
+  stateId: { type: String, index: true },
+  branchId: { type: String, index: true },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
+
+CustomerSchema.index({ stateId: 1, branchId: 1 });
+CustomerSchema.index({ branchId: 1, accountStatus: 1 });
 
 export const Customer = mongoose.model<ICustomer>("Customer", CustomerSchema);

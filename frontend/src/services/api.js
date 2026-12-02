@@ -58,7 +58,18 @@ export const analyticsApi = {
   getChurn: (params) => api.get("/analytics/churn", { params }),
   getSegments: () => api.get("/analytics/segments"),
   getExecutiveBrief: (params) => api.get("/analytics/executive-brief", { params }),
-  getAvailableModels: () => api.get("/analytics/models")
+  getAvailableModels: () => api.get("/analytics/models"),
+  getNational: (params) => api.get("/analytics/national", { params }),
+  getState: (stateId, params) => api.get(`/analytics/state/${stateId}`, { params }),
+  getBranch: (branchId, params) => api.get(`/analytics/branch/${branchId}`, { params })
+};
+
+export const organizationApi = {
+  getHierarchy: () => api.get("/organization/hierarchy"),
+  getStates: () => api.get("/organization/states"),
+  getState: (stateId) => api.get(`/organization/states/${stateId}`),
+  getBranches: (params) => api.get("/organization/branches", { params }),
+  getBranch: (branchId) => api.get(`/organization/branches/${branchId}`)
 };
 
 export const recommendationApi = {
