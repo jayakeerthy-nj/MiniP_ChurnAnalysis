@@ -4,12 +4,10 @@ import { analyticsApi } from "../services/api";
 import { useModel } from "../context/ModelContext";
 import { PageHeader } from "../components/layout/PageHeader";
 import { Card } from "../components/ui/card";
-import { RiskChart } from "../components/charts/RiskChart";
 import { CustomerRiskBadge } from "../components/customers/CustomerRiskBadge";
 import { Loading } from "../components/ui/Loading";
 import { ErrorBanner } from "../components/common/ErrorBanner";
 import { formatCurrency, formatPercent } from "../utils/formatters";
-import { ShieldAlert, AlertTriangle, ArrowUpRight, Activity } from "lucide-react";
 
 export const Risk = () => {
   const { selectedModelId, isCombinedMode, combinedModels, activeModel } = useModel();

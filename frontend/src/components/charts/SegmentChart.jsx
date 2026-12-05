@@ -50,12 +50,12 @@ export const SegmentChart = ({ data = [], height = 240 }) => {
   }
 
   const chartData = data.map((s) => ({
-    name: s.clusterName || `Cluster ${s.clusterId}`,
-    churnRate: s.metrics?.avgChurnProbability
+    name: s.label || s.clusterName || `Cluster ${s.clusterId}`,
+    churnRate: s.metrics?.avgChurnProbability !== undefined
       ? s.metrics.avgChurnProbability * 100
-      : s.churnRate || 0,
-    engagementScore: s.metrics?.avgEngagementScore || s.avgEngagement || 0,
-    size: s.size || s.count || 0
+      : (s.churnRate ?? 0),
+    engagementScore: s.metrics?.avgEngagementScore ?? s.avgEngagement ?? 0,
+    size: s.size ?? s.count ?? 0
   }));
 
   return (

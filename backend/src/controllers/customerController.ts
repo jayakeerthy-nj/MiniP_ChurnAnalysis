@@ -189,9 +189,14 @@ export const customerController = {
       }
     }
 
-    // Behavioral timeline (aggregate 6 months of historical activity)
+    // Behavioral timeline (aggregate 6 months anchored to latest customer activity)
     const timeline = [];
-    const now = new Date("2026-09-01");
+    const latestDates = [
+      transactions[0]?.date ? new Date(transactions[0].date).getTime() : 0,
+      digitalInteractions[0]?.date ? new Date(digitalInteractions[0].date).getTime() : 0,
+      complaints[0]?.createdAt ? new Date(complaints[0].createdAt).getTime() : 0
+    ].filter((ts) => Number.isFinite(ts) && ts > 0);
+    const now = latestDates.length > 0 ? new Date(Math.max(...latestDates)) : new Date();
     for (let m = 5; m >= 0; m--) {
       const monthStart = new Date(now.getFullYear(), now.getMonth() - m, 1);
       const monthEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 0);

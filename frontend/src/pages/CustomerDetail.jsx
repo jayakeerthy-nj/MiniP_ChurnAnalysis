@@ -1,6 +1,6 @@
 import { ModelSelector } from "../components/common/ModelSelector";
 import { useModel } from "../context/ModelContext";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { customerApi } from "../services/api";
 import { CustomerRiskBadge } from "../components/customers/CustomerRiskBadge";
@@ -40,10 +40,17 @@ export const CustomerDetail = () => {
   const [livePrediction, setLivePrediction] = useState(null);
   const [predicting, setPredicting] = useState(false);
 
+  const livePredictionKeyRef = useRef(null);
+
   useEffect(() => {
     if (!id || !data) return;
+    // getCustomer360 already ran inference for this customer+model; only
+    // re-predict live when the user switches models afterwards.
+    const liveKey = `${id}|${isCombinedMode ? combinedModels.join(",") : selectedModelId}`;
+    if (livePredictionKeyRef.current === liveKey) return;
     let isMounted = true;
     const runLivePrediction = async () => {
+      livePredictionKeyRef.current = liveKey;
       try {
         setPredicting(true);
         const payload = {
@@ -66,6 +73,9 @@ export const CustomerDetail = () => {
 
   useEffect(() => {
     if (id) {
+      // Clear previous customer's prediction/AI summary before loading next.
+      setLivePrediction(null);
+      setAiSummary(null);
       fetchCustomer360(id);
     }
   }, [id]);
@@ -74,7 +84,11 @@ export const CustomerDetail = () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await customerApi.getCustomer360(cid);
+      const modelParams = isCombinedMode
+        ? { modelId: "combined", combinedModels: combinedModels.join(",") }
+        : { modelId: selectedModelId };
+      livePredictionKeyRef.current = `${cid}|${isCombinedMode ? combinedModels.join(",") : selectedModelId}`;
+      const res = await customerApi.getCustomer360(cid, modelParams);
       setData(res.data);
     } catch (err) {
       console.error("Error loading 360:", err);
@@ -292,7 +306,11 @@ export const CustomerDetail = () => {
             {behavioralSignals.length > 0 ? (
               <div className="space-y-2">
                 {behavioralSignals.map((signal, idx) => {
-                  const isHigh = signal.severity === "HIGH";
+                  const isHigh = signal.severity === "HIGH" || signal.severity === "CRITICAL";
+                  const signalTitle =
+                    signal.label ||
+                    (signal.signal ? signal.signal.replace(/_/g, " ") : "Behavioral Signal");
+                  const signalDetail = signal.message || signal.description || "Behavioral risk trigger detected.";
                   return (
                     <div
                       key={idx}
@@ -305,14 +323,14 @@ export const CustomerDetail = () => {
                       <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${isHigh ? "text-red-400" : "text-amber-400"}`} />
                       <div className="space-y-0.5 flex-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-white uppercase text-[11px]">{signal.label}</span>
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${
+                          <span className="font-bold text-white uppercase text-[11px]">{signalTitle}</span>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
                             isHigh ? "bg-red-500/20 text-red-400" : "bg-amber-500/20 text-amber-400"
                           }`}>
                             {signal.severity} SEVERITY
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted leading-tight">{signal.message}</p>
+                        <p className="text-[11px] text-muted leading-tight">{signalDetail}</p>
                       </div>
                     </div>
                   );
@@ -478,7 +496,10 @@ export const CustomerDetail = () => {
                       {comp.status || "OPEN"}
                     </span>
                   </div>
-                  <p className="text-muted text-[11px]">{comp.description || "No detail provided"}</p>
+                  <p className="text-muted text-[11px]">
+                    {comp.description ||
+                      `${comp.severity || "Service"} severity · ${(comp.status || "OPEN").toLowerCase()}${comp.resolutionTime ? ` · resolved in ${comp.resolutionTime}h` : ""}${comp.createdAt ? ` · ${formatDate(comp.createdAt)}` : ""}`}
+                  </p>
                 </div>
               ))}
             </div>
@@ -523,7 +544,7 @@ export const CustomerDetail = () => {
                       {formatCurrency(tx.amount)}
                     </td>
                     <td className="font-mono text-muted text-xs">
-                      {formatDate(tx.timestamp || tx.createdAt)}
+                      {formatDate(tx.date || tx.timestamp || tx.createdAt)}
                     </td>
                   </tr>
                 ))

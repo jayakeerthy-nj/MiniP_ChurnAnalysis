@@ -185,7 +185,7 @@ const LegacyDashboard = () => {
 
       {/* Row 3: 3-Column Grid matching reference */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <CriticalRiskTrend trendData={monthlyTrend} />
+        <CriticalRiskTrend trendData={monthlyTrend} totalCustomers={kpis.totalCustomers} />
         <RiskOverview
           riskDistribution={riskDistribution}
           modelName={activeModel?.shortName || activeModel?.name || "BankShield-Hybrid"}

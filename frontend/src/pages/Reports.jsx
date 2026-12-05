@@ -86,7 +86,7 @@ export const Reports = () => {
           GENERATED: <strong className="text-white">{formatDate(report?.generatedAt || new Date())}</strong>
         </div>
         <div>
-          MODEL: <strong className="text-white">XGBoost v2.0 (Calibrated)</strong>
+          MODEL: <strong className="text-white">{report?.modelInfo?.name || report?.modelInfo?.shortName || "BankShield-Hybrid"}</strong>
         </div>
       </div>
 
@@ -94,7 +94,7 @@ export const Reports = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         <Card title="Total Accounts" bodyClassName="p-4">
           <div className="text-2xl font-bold font-mono text-white">
-            {formatNumber(metrics.totalCustomers || 10000)}
+            {formatNumber(metrics.totalCustomers || 0)}
           </div>
           <div className="text-[11px] text-muted font-mono mt-1">
             Active Banking Portfolio
@@ -103,7 +103,7 @@ export const Reports = () => {
 
         <Card title="Portfolio Churn Rate" bodyClassName="p-4">
           <div className="text-2xl font-bold font-mono text-amber-400">
-            {formatPercent(metrics.churnRate || 14.2)}
+            {formatPercent(metrics.churnRate || 0)}
           </div>
           <div className="text-[11px] text-muted font-mono mt-1">
             Calibrated Attrition
@@ -112,7 +112,7 @@ export const Reports = () => {
 
         <Card title="Portfolio Value" bodyClassName="p-4">
           <div className="text-2xl font-bold font-mono text-emerald-400">
-            {formatCurrency(metrics.totalBalance || 2480000000)}
+            {formatCurrency(metrics.totalBalance || 0)}
           </div>
           <div className="text-[11px] text-muted font-mono mt-1">
             Total Depository Holdings
@@ -121,7 +121,7 @@ export const Reports = () => {
 
         <Card title="High Risk Capital" bodyClassName="p-4">
           <div className="text-2xl font-bold font-mono text-red-400">
-            {formatCurrency(metrics.highRiskExposure || 320000000)}
+            {formatCurrency(metrics.revenueAtRisk ?? metrics.highRiskExposure ?? 0)}
           </div>
           <div className="text-[11px] text-muted font-mono mt-1">
             Capital at Immediate Risk
@@ -137,7 +137,7 @@ export const Reports = () => {
         <div className="space-y-3 text-xs text-neutral-200 leading-relaxed font-sans">
           <p>
             The portfolio demonstrates an aggregate calibrated churn rate of{" "}
-            <strong>{formatPercent(metrics.churnRate || 14.2)}</strong>, with highest attrition
+            <strong>{formatPercent(metrics.churnRate || 0)}</strong>, with highest attrition
             concentrated within single-product holding accounts and customers reporting more than
             one unresolved grievance.
           </p>

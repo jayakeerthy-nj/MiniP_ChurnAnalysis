@@ -147,7 +147,7 @@ export const ModelSelector = ({
                           <div className="font-semibold text-xs flex items-center gap-1.5">
                             {m.name}
                             {m.isCustom && (
-                              <span className="px-1 py-0.2 text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded">
+                              <span className="px-1 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded">
                                 PROPRIETARY
                               </span>
                             )}
@@ -230,7 +230,7 @@ export const ModelSelector = ({
             <div className="text-[10px] uppercase font-mono tracking-wider text-muted flex items-center gap-2">
               <span>Active Inference Engine</span>
               <span
-                className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
                   isCombinedMode
                     ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
                     : activeModel.isCustom
@@ -292,7 +292,7 @@ export const ModelSelector = ({
                             <div className="font-semibold text-xs flex items-center gap-1.5">
                               {m.name}
                               {m.isCustom && (
-                                <span className="px-1 py-0.2 text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded">
+                                <span className="px-1 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded">
                                   CUSTOM
                                 </span>
                               )}
@@ -469,7 +469,7 @@ const CombineModal = ({
                   <div className="font-semibold text-xs flex items-center gap-1.5 text-neutral-400">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-500/50" />
                     <span>{customModel.name}</span>
-                    <span className="px-1.5 py-0.2 text-[9px] bg-red-950/50 text-red-400 border border-red-900 rounded font-mono">
+                    <span className="px-1.5 py-0.5 text-[9px] bg-red-950/50 text-red-400 border border-red-900 rounded font-mono">
                       EXCLUDED FROM COMBINATION
                     </span>
                   </div>

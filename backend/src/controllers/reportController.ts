@@ -17,22 +17,42 @@ export const reportController = {
       return;
     }
 
-    const customers = await Customer.find(scoped.filter).limit(500);
-    const customerIds = customers.map((c) => c.customerId);
-    const features = await CustomerFeatures.find({ customerId: { $in: customerIds } });
-    const fMap = new Map(features.map((f) => [f.customerId, f]));
-
     const escapeCsv = (val: unknown): string => {
       const str = String(val ?? "").replace(/"/g, '""');
       return `"${str}"`;
     };
 
-    let csv = "Customer ID,Name,City,State ID,Branch ID,Age,Income,Credit Score,Tenure Months,Balance,Products,Transactions/Mo,Engagement Score,Risk Level,Churn Probability\n";
-    
-    customers.forEach((c) => {
-      const f = fMap.get(c.customerId);
-      csv += `${escapeCsv(c.customerId)},${escapeCsv(c.name)},${escapeCsv(c.city)},${escapeCsv(c.stateId || "")},${escapeCsv(c.branchId || "")},${c.age},${c.income},${c.creditScore},${c.tenureMonths},${f?.currentBalance ?? 0},${f?.numberOfProducts ?? 1},${f?.transactionsPerMonth ?? 0},${f?.engagementScore ?? 50},${escapeCsv(f?.predictedRiskLevel || "MEDIUM")},${f?.predictedChurnProb ?? 0.3}\n`;
-    });
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=Customer_Risk_Report.csv");
+    res.write("Customer ID,Name,City,State ID,Branch ID,Age,Income,Credit Score,Tenure Months,Balance,Products,Transactions/Mo,Engagement Score,Risk Level,Churn Probability\n");
+
+    // Stream all scoped customers in batches (no silent 500-row cap).
+    let recordCount = 0;
+    let batch: any[] = [];
+    const flushBatch = async () => {
+      if (!batch.length) return;
+      const features = await CustomerFeatures.find({ customerId: { $in: batch.map((c) => c.customerId) } }).lean();
+      const fMap = new Map(features.map((f) => [f.customerId, f]));
+      for (const c of batch) {
+        const f = fMap.get(c.customerId);
+        res.write(`${escapeCsv(c.customerId)},${escapeCsv(c.name)},${escapeCsv(c.city)},${escapeCsv(c.stateId || "")},${escapeCsv(c.branchId || "")},${c.age},${c.income},${c.creditScore},${c.tenureMonths},${f?.currentBalance ?? 0},${f?.numberOfProducts ?? 1},${f?.transactionsPerMonth ?? 0},${f?.engagementScore ?? 50},${escapeCsv(f?.predictedRiskLevel || "MEDIUM")},${f?.predictedChurnProb ?? 0.3}\n`);
+      }
+      recordCount += batch.length;
+      batch = [];
+    };
+
+    try {
+      const cursor = Customer.find(scoped.filter).lean().cursor({ batchSize: 500 });
+      for await (const doc of cursor) {
+        batch.push(doc);
+        if (batch.length >= 500) await flushBatch();
+      }
+      await flushBatch();
+    } catch (err) {
+      console.error("CSV export streaming failed:", err);
+      res.end();
+      return;
+    }
 
     if (req.user) {
       await logAudit({
@@ -41,13 +61,11 @@ export const reportController = {
         role: req.user.role,
         action: "REPORT_EXPORTED",
         resource: "CustomerRiskReport.csv",
-        metadata: { scope: req.orgScope, filter: scoped.filter, recordCount: customers.length }
+        metadata: { scope: req.orgScope, filter: scoped.filter, recordCount }
       });
     }
 
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", "attachment; filename=Customer_Risk_Report.csv");
-    res.status(200).send(csv);
+    res.end();
   },
 
   async getExecutiveSummaryReport(req: Request, res: Response): Promise<void> {
@@ -78,6 +96,7 @@ export const reportController = {
         stateId: req.orgScope?.stateId || null,
         branchId: req.orgScope?.branchId || null,
         kpis: dashboard.kpis,
+        modelInfo: dashboard.modelInfo,
         riskDistribution: dashboard.riskDistribution,
         riskByAge: risk.riskByAge,
         riskByProducts: risk.riskByProducts,

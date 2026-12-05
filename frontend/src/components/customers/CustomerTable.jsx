@@ -46,7 +46,7 @@ export const CustomerTable = ({
       header: "Tenure",
       render: (row) => (
         <span className="font-mono text-muted">
-          {row.tenureMonths || 12} mo
+          {row.tenureMonths ?? 12} mo
         </span>
       )
     },
@@ -55,7 +55,7 @@ export const CustomerTable = ({
       header: "Products",
       render: (row) => (
         <span className="font-mono text-neutral-300">
-          {row.numberOfProducts || 1}
+          {row.numberOfProducts ?? 1}
         </span>
       )
     },

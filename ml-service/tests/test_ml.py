@@ -1,9 +1,12 @@
+import os
+
 import pytest
 import numpy as np
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
+API_KEY = os.environ.get("ML_SERVICE_API_KEY", "aegis_ml_internal_key")
+client = TestClient(app, headers={"X-API-Key": API_KEY})
 
 # ============================================================
 # Health & Metrics
@@ -207,6 +210,45 @@ def test_behavioral_signals():
         assert isinstance(result["signals"], list)
     except ImportError:
         pytest.skip("Behavioral features not available")
+
+def test_predict_requires_api_key():
+    unauthenticated = TestClient(app)
+    response = unauthenticated.post("/predict", json={"features": SAMPLE_FEATURES})
+    assert response.status_code == 401
+
+
+MID_RISK_FEATURES = {
+    **SAMPLE_FEATURES,
+    "unresolvedComplaints": 1,
+    "engagementScore": 40.0,
+    "digitalUsagePercentage": 30.0,
+    "transactionsPerMonth": 3.0,
+}
+
+
+def test_predict_logistic_regression_uses_scaler():
+    """LR must receive scaled features; raw INR-scale values saturate to 0/1."""
+    response = client.post(
+        "/predict",
+        json={"features": MID_RISK_FEATURES, "modelId": "logistic_regression"},
+    )
+    assert response.status_code == 200
+    prob = response.json()["churnProbability"]
+    assert 0.0 < prob < 1.0
+
+
+def test_predict_batch_logistic_regression_not_saturated():
+    response = client.post(
+        "/predict/batch",
+        json={
+            "customers": [{"customerId": "CUST-1", **MID_RISK_FEATURES}],
+            "modelId": "logistic_regression",
+        },
+    )
+    assert response.status_code == 200
+    prediction = response.json()["predictions"][0]
+    assert 0.0 < prediction["churnProbability"] < 1.0
+
 
 def test_behavioral_signals_high_risk():
     """Test that high-risk features trigger signals."""

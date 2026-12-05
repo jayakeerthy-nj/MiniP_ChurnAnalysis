@@ -17,11 +17,10 @@ export function formatNumber(num) {
   return new Intl.NumberFormat("en-IN").format(num);
 }
 
-export function formatPercent(value, decimals = 1) {
+export function formatPercent(value, decimals = 1, isRatio = false) {
   if (value === undefined || value === null || isNaN(value)) return "0%";
   const num = Number(value);
-  // Intelligently convert decimal ratio (e.g. 0.184) to percent (18.4%)
-  const pct = num > 0 && num <= 1 ? num * 100 : num;
+  const pct = isRatio ? num * 100 : num;
   return `${pct.toFixed(decimals)}%`;
 }
 

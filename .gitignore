@@ -172,3 +172,5 @@ logs/
 *.bak
 scratch/
 **/scratch/
+
+PROJECT_AUDIT_REPORT.html

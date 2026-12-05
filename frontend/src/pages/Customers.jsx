@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { customerApi } from "../services/api";
+import { customerApi, organizationApi } from "../services/api";
 import { PageHeader } from "../components/layout/PageHeader";
 import { CustomerTable } from "../components/customers/CustomerTable";
 import { CustomerCard } from "../components/customers/CustomerCard";
@@ -31,9 +31,11 @@ export const Customers = () => {
   const [search, setSearch] = useState("");
   const [risk, setRisk] = useState(initialRisk);
   const [segment, setSegment] = useState(initialSegment);
-  const [stateId] = useState(initialStateId);
-  const [branchId] = useState(initialBranchId);
+  const [stateId, setStateId] = useState(initialStateId);
+  const [branchId, setBranchId] = useState(initialBranchId);
   const [city, setCity] = useState("ALL");
+  const [states, setStates] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [viewMode, setViewMode] = useState("table");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
@@ -66,6 +68,47 @@ export const Customers = () => {
   useEffect(() => {
     fetchCustomers();
   }, [fetchCustomers]);
+
+  useEffect(() => {
+    setStateId(searchParams.get("stateId") || "ALL");
+    setBranchId(searchParams.get("branchId") || "ALL");
+  }, [searchParams]);
+
+  useEffect(() => {
+    organizationApi.getStates()
+      .then((res) => setStates(res.data.states || []))
+      .catch(() => setStates([]));
+    organizationApi.getBranches()
+      .then((res) => setBranches(res.data.branches || []))
+      .catch(() => setBranches([]));
+  }, []);
+
+  const cityOptions = useMemo(() => {
+    const cities = new Set(customers.map((c) => c.city).filter(Boolean));
+    if (city !== "ALL") cities.add(city);
+    return Array.from(cities).sort();
+  }, [customers, city]);
+
+  const branchOptions = useMemo(
+    () => branches.filter((b) => stateId === "ALL" || b.stateId === stateId),
+    [branches, stateId]
+  );
+
+  const handleStateFilter = (val) => {
+    setStateId(val);
+    setBranchId("ALL");
+    setPage(1);
+  };
+
+  const handleBranchFilter = (val) => {
+    setBranchId(val);
+    setPage(1);
+  };
+
+  const handleCityFilter = (val) => {
+    setCity(val);
+    setPage(1);
+  };
 
   const handleSearchChange = (e) => {
     setSearch(e.target.value);
@@ -158,13 +201,49 @@ export const Customers = () => {
               aria-pressed={risk === r}
               className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all focus:outline-none focus:ring-1 focus:ring-primary ${
                 risk === r
-                  ? "bg-primary text-white border-primary shadow-xs"
+                  ? "bg-primary text-white border-primary shadow-sm"
                   : "bg-surface-subtle text-zinc-300 hover:text-white border-border"
               }`}
             >
               {r}
             </button>
           ))}
+          <select
+            id="customer-state-filter"
+            value={stateId}
+            onChange={(e) => handleStateFilter(e.target.value)}
+            aria-label="Filter by state"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+          >
+            <option value="ALL">ALL STATES</option>
+            {states.map((s) => (
+              <option key={s.stateId} value={s.stateId}>{s.stateName}</option>
+            ))}
+          </select>
+          <select
+            id="customer-branch-filter"
+            value={branchId}
+            onChange={(e) => handleBranchFilter(e.target.value)}
+            aria-label="Filter by branch"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+          >
+            <option value="ALL">ALL BRANCHES</option>
+            {branchOptions.map((b) => (
+              <option key={b.branchId} value={b.branchId}>{b.branchName}</option>
+            ))}
+          </select>
+          <select
+            id="customer-city-filter"
+            value={city}
+            onChange={(e) => handleCityFilter(e.target.value)}
+            aria-label="Filter by city"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+          >
+            <option value="ALL">ALL CITIES</option>
+            {cityOptions.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
         </div>
       </div>
 

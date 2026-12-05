@@ -6,28 +6,28 @@ export const KPIGrid = ({ kpis = {} }) => {
   const cards = [
     {
       title: "Total portfolio customers",
-      value: formatNumber(kpis.totalCustomers || 1200),
+      value: formatNumber(kpis.totalCustomers ?? 1200),
       delta: 0.032,
       positive: true,
       period: "vs prior 30 days"
     },
     {
       title: "Portfolio churn rate",
-      value: formatPercent(kpis.churnRate || 0.193),
+      value: formatPercent(kpis.churnRate ?? 19.3),
       delta: -0.018,
       positive: true, // churn reduction is positive
       period: "vs prior 30 days"
     },
     {
       title: "High-risk accounts",
-      value: formatNumber(kpis.highRiskCount || 231),
+      value: formatNumber(kpis.highRiskCount ?? 231),
       delta: 0.024,
       positive: false, // risk increase is negative
       period: "vs prior 30 days"
     },
     {
       title: "Average account balance",
-      value: formatCurrency(kpis.avgBalance || 130888),
+      value: formatCurrency(kpis.avgBalance ?? 130888),
       delta: 0.048,
       positive: true,
       period: "vs prior 30 days"
@@ -39,7 +39,7 @@ export const KPIGrid = ({ kpis = {} }) => {
       {cards.map((card, idx) => (
         <div
           key={idx}
-          className="rounded-xl bg-card p-4 sm:p-5 ring-1 ring-border flex flex-col justify-between transition-colors shadow-xs"
+          className="rounded-xl bg-card p-4 sm:p-5 ring-1 ring-border flex flex-col justify-between transition-colors shadow-sm"
         >
           <span className="text-xs sm:text-[13px] font-normal text-muted-foreground">{card.title}</span>
           <div className="my-2 sm:my-2.5">

@@ -22,12 +22,22 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow any localhost origin in dev
-      if (!origin || origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) {
+      const isDev = ENV.NODE_ENV !== "production";
+      const allowedOrigins = new Set(
+        [ENV.FRONTEND_URL, ...(isDev ? ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://localhost:3001"] : [])]
+          .filter(Boolean)
+          .map((o) => String(o).replace(/\/$/, ""))
+      );
+      // Non-browser clients (curl, health checks) send no Origin.
+      if (!origin) {
         callback(null, true);
-      } else {
-        callback(null, true);
+        return;
       }
+      if (allowedOrigins.has(origin.replace(/\/$/, ""))) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS: origin ${origin} not allowed`));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],

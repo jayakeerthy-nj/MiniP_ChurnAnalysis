@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { adminApi } from "../services/api";
+import { adminApi, organizationApi } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader } from "../components/layout/PageHeader";
 import { Card } from "../components/ui/card";
@@ -31,8 +31,13 @@ export const Admin = () => {
     name: "",
     email: "",
     password: "",
-    role: "ANALYST"
+    role: "ANALYST",
+    hierarchyLevel: "NATIONAL",
+    stateId: "",
+    branchId: ""
   });
+  const [states, setStates] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [userCreatedMsg, setUserCreatedMsg] = useState("");
 
   // Upload state
@@ -42,6 +47,15 @@ export const Admin = () => {
   useEffect(() => {
     loadTabData(activeTab);
   }, [activeTab]);
+
+  useEffect(() => {
+    organizationApi.getStates()
+      .then((res) => setStates(res.data.states || []))
+      .catch(() => setStates([]));
+    organizationApi.getBranches()
+      .then((res) => setBranches(res.data.branches || []))
+      .catch(() => setBranches([]));
+  }, []);
 
   const loadTabData = async (tab) => {
     setLoading(true);
@@ -67,12 +81,16 @@ export const Admin = () => {
     e.preventDefault();
     setUserCreatedMsg("");
     try {
-      await adminApi.createUser(newUser);
+      await adminApi.createUser({
+        ...newUser,
+        stateId: newUser.stateId || null,
+        branchId: newUser.branchId || null
+      });
       setUserCreatedMsg(`User ${newUser.email} created successfully.`);
-      setNewUser({ name: "", email: "", password: "", role: "ANALYST" });
+      setNewUser({ name: "", email: "", password: "", role: "ANALYST", hierarchyLevel: "NATIONAL", stateId: "", branchId: "" });
       loadTabData("users");
     } catch (err) {
-      setUserCreatedMsg("Failed to create user. Ensure email is unique.");
+      setUserCreatedMsg(err.response?.data?.error || "Failed to create user. Ensure email is unique.");
     }
   };
 
@@ -87,7 +105,13 @@ export const Admin = () => {
     setUploadResult(null);
     try {
       const res = await adminApi.uploadDataset(formData);
-      setUploadResult(res.data.message || "Dataset imported and queued for ML ingestion.");
+      const summary = res.data.summary;
+      setUploadResult(
+        res.data.message ||
+          (summary
+            ? `Validated ${summary.recordsReceived} rows: ${summary.recordsAccepted} accepted, ${summary.recordsRejected} rejected.`
+            : "Dataset imported and queued for ML ingestion.")
+      );
     } catch (err) {
       setUploadResult("Upload failed. Ensure file is a valid CSV dataset.");
     } finally {
@@ -291,6 +315,55 @@ export const Admin = () => {
                         <option value="ADMIN">ADMIN</option>
                       </select>
                     </div>
+                    <div>
+                      <label htmlFor="new-user-hierarchy" className="text-neutral-300 block text-[10px] uppercase mb-1">Hierarchy Level</label>
+                      <select
+                        id="new-user-hierarchy"
+                        value={newUser.hierarchyLevel}
+                        onChange={(e) => setNewUser({ ...newUser, hierarchyLevel: e.target.value, stateId: "", branchId: "" })}
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                      >
+                        <option value="NATIONAL">NATIONAL</option>
+                        <option value="STATE">STATE</option>
+                        <option value="BRANCH">BRANCH</option>
+                      </select>
+                    </div>
+                    {newUser.hierarchyLevel !== "NATIONAL" && (
+                      <div>
+                        <label htmlFor="new-user-state" className="text-neutral-300 block text-[10px] uppercase mb-1">State</label>
+                        <select
+                          id="new-user-state"
+                          value={newUser.stateId}
+                          onChange={(e) => setNewUser({ ...newUser, stateId: e.target.value, branchId: "" })}
+                          required
+                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        >
+                          <option value="">Select state...</option>
+                          {states.map((s) => (
+                            <option key={s.stateId} value={s.stateId}>{s.stateName} ({s.stateId})</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {newUser.hierarchyLevel === "BRANCH" && (
+                      <div>
+                        <label htmlFor="new-user-branch" className="text-neutral-300 block text-[10px] uppercase mb-1">Branch</label>
+                        <select
+                          id="new-user-branch"
+                          value={newUser.branchId}
+                          onChange={(e) => setNewUser({ ...newUser, branchId: e.target.value })}
+                          required
+                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        >
+                          <option value="">Select branch...</option>
+                          {branches
+                            .filter((b) => !newUser.stateId || b.stateId === newUser.stateId)
+                            .map((b) => (
+                              <option key={b.branchId} value={b.branchId}>{b.branchName} ({b.branchId})</option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
                     <Button type="submit" variant="primary" size="md" className="w-full mt-2" icon={UserPlus}>
                       Provision User Account
                     </Button>
@@ -307,6 +380,7 @@ export const Admin = () => {
                           <th>Name</th>
                           <th>Email</th>
                           <th>Role</th>
+                          <th>Scope</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -326,6 +400,11 @@ export const Admin = () => {
                               >
                                 {u.role}
                               </span>
+                            </td>
+                            <td className="font-mono text-neutral-300 text-xs">
+                              {u.hierarchyLevel || "NATIONAL"}
+                              {u.stateId ? ` · ${u.stateId}` : ""}
+                              {u.branchId ? ` · ${u.branchId}` : ""}
                             </td>
                           </tr>
                         ))}

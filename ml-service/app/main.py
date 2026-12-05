@@ -1,5 +1,6 @@
 import os
 import json
+import secrets
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -8,19 +9,33 @@ import numpy as np
 import pandas as pd
 import shap
 from typing import Dict, Any, List, Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 app = FastAPI(title="BankShield-Hybrid ML Microservice", version="2.5.0")
 
+ML_SERVICE_API_KEY = os.environ.get("ML_SERVICE_API_KEY", "aegis_ml_internal_key")
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "ML_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3001"
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
 )
+
+
+def verify_api_key(x_api_key: str = Header(default="")) -> None:
+    if not secrets.compare_digest(x_api_key or "", ML_SERVICE_API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 
 default_artifacts_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "artifacts")
 ARTIFACTS_DIR = os.environ.get("ARTIFACTS_DIR", default_artifacts_dir)
@@ -319,6 +334,31 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
     return float(val)
 
 
+def _scale_for_lr(X):
+    """StandardScaler fitted alongside lr_model in training (stacking.py).
+
+    lr_model was trained on X_train_scaled, so inference must apply the
+    same scaler. Falls back to raw X for tree models / scaler mismatch.
+    """
+    try:
+        scaler_cols = list(getattr(scaler, "feature_names_in_", []))
+        X_in = X[scaler_cols] if scaler_cols and all(c in X.columns for c in scaler_cols) else X
+        scaled = scaler.transform(X_in)
+        cols = scaler_cols or list(X_in.columns)
+        return pd.DataFrame(scaled, columns=cols, index=X.index)
+    except Exception:
+        return X
+
+
+def _predict_proba_for_model(model_id: str, X) -> np.ndarray:
+    """predict_proba that scales features only for Logistic Regression."""
+    m_obj = STANDALONE_MODELS.get(model_id)
+    if m_obj is None:
+        raise HTTPException(status_code=400, detail=f"Model '{model_id}' is not available")
+    X_in = _scale_for_lr(X) if model_id == "logistic_regression" else X
+    return m_obj.predict_proba(X_in)[:, 1]
+
+
 def get_risk_level(prob: float) -> str:
     """Classify risk level using calibrated thresholds."""
     if prob >= THRESHOLD_HIGH_CRIT:
@@ -386,7 +426,11 @@ def get_single_model_attribution(model_id: str, X_df: pd.DataFrame, raw_feat: di
         elif model_id == "logistic_regression" and lr_model is not None:
             coef = lr_model.coef_[0]
             row_vals = np.array([float(X_df.iloc[0][c]) for c in feature_cols])
-            attr = coef * row_vals
+            # LR coef operates on scaled features; attribute in scaled space,
+            # but report the raw feature values for display.
+            scaled_row = _scale_for_lr(X_df).iloc[0]
+            scaled_vals = np.array([float(scaled_row[c]) for c in feature_cols])
+            attr = coef * scaled_vals
             attr = (attr / (np.linalg.norm(attr) + 1e-5)) * 0.4
             return attr, feature_cols, [X_df.iloc[0][c] for c in feature_cols]
 
@@ -435,7 +479,7 @@ def health_check():
     }
 
 
-@app.get("/models")
+@app.get("/models", dependencies=[Depends(verify_api_key)])
 def get_models():
     """Return catalog of available models, their architectures, metrics, and combination constraints."""
     return {
@@ -450,7 +494,7 @@ def get_models():
     }
 
 
-@app.get("/metrics")
+@app.get("/metrics", dependencies=[Depends(verify_api_key)])
 def get_model_metrics():
     return {
         "modelVersions": metrics_info,
@@ -498,8 +542,7 @@ def execute_prediction(X: pd.DataFrame, raw_feat: dict, model_id: Optional[str],
         attributions = []
         model_names = []
         for m in combined_models:
-            m_obj = STANDALONE_MODELS[m]
-            p = float(m_obj.predict_proba(X)[:, 1][0])
+            p = float(_predict_proba_for_model(m, X)[0])
             preds.append(p)
             attr, cols, row = get_single_model_attribution(m, X, raw_feat)
             attributions.append((attr, cols, row))
@@ -543,9 +586,8 @@ def execute_prediction(X: pd.DataFrame, raw_feat: dict, model_id: Optional[str],
         pred_type = "custom_hybrid"
         display_name = "BankShield-Hybrid (Custom)"
     elif target_model in STANDALONE_MODELS and STANDALONE_MODELS[target_model] is not None:
-        m_obj = STANDALONE_MODELS[target_model]
-        prob = float(m_obj.predict_proba(X)[:, 1][0])
-        prob = round(prob, 4)
+        prob = float(_predict_proba_for_model(target_model, X)[0])
+        prob = round(max(0.0, min(1.0, prob)), 4)
         shap_vals, shap_cols, shap_row = get_single_model_attribution(target_model, X, raw_feat)
         pred_type = "standalone"
         m_info = next((item for item in AVAILABLE_MODELS if item["id"] == target_model), None)
@@ -571,7 +613,7 @@ def execute_prediction(X: pd.DataFrame, raw_feat: dict, model_id: Optional[str],
     return prob, display_name, pred_type, factors, None
 
 
-@app.post("/predict")
+@app.post("/predict", dependencies=[Depends(verify_api_key)])
 def predict_churn(payload: CustomerFeatureVector):
     try:
         raw_feat = payload.features
@@ -632,7 +674,7 @@ def predict_churn(payload: CustomerFeatureVector):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/simulate")
+@app.post("/simulate", dependencies=[Depends(verify_api_key)])
 def simulate_behavior(payload: SimulationRequest):
     try:
         orig_raw = dict(payload.originalFeatures)
@@ -715,7 +757,7 @@ def simulate_behavior(payload: SimulationRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/segment")
+@app.post("/segment", dependencies=[Depends(verify_api_key)])
 def get_customer_segment(payload: CustomerFeatureVector):
     try:
         raw_feat = payload.features
@@ -738,7 +780,7 @@ def get_customer_segment(payload: CustomerFeatureVector):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/predict/batch")
+@app.post("/predict/batch", dependencies=[Depends(verify_api_key)])
 def predict_batch(payload: BatchPredictionRequest):
     """Vectorized ML scoring for a batch of customers using the selected model or combination."""
     try:
@@ -778,10 +820,9 @@ def predict_batch(payload: BatchPredictionRequest):
                 raise HTTPException(status_code=400, detail="Invalid model combination")
             probs_list = []
             for m in combined:
-                m_obj = STANDALONE_MODELS.get(m)
-                if m_obj is None:
+                if STANDALONE_MODELS.get(m) is None:
                     raise HTTPException(status_code=400, detail=f"Model '{m}' not available")
-                probs_list.append(m_obj.predict_proba(X_df)[:, 1])
+                probs_list.append(_predict_proba_for_model(m, X_df))
             probs = np.mean(probs_list, axis=0)
         elif target_model == "bankshield_hybrid" and ensemble_available:
             base_preds = np.column_stack([
@@ -791,7 +832,7 @@ def predict_batch(payload: BatchPredictionRequest):
             ])
             probs = calibrator.predict_proba(base_preds)[:, 1]
         elif target_model in STANDALONE_MODELS and STANDALONE_MODELS[target_model] is not None:
-            probs = STANDALONE_MODELS[target_model].predict_proba(X_df)[:, 1]
+            probs = _predict_proba_for_model(target_model, X_df)
         else:
             probs = model.predict_proba(X_df)[:, 1]
 

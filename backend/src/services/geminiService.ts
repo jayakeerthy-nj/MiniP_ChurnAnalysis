@@ -12,10 +12,10 @@ if (ENV.GEMINI_API_KEY) {
 
 // Active models supporting generateContent in current API version (with resilient fallbacks)
 const CANDIDATE_MODELS = [
-  "gemini-flash-lite-latest",
-  "gemini-3.5-flash",
   "gemini-flash-latest",
-  "gemini-3.8-flash"
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite"
 ];
 
 let activeModelName: string | null = null;
@@ -97,12 +97,20 @@ Strictly adhere to the numbers provided. Do not hallucinate external figures.
   },
 
   async generateExecutiveBrief(kpis: any, topDrivers: any[]): Promise<string> {
+    // hierarchicalAnalytics exposes highRiskCount as HIGH+CRITICAL with
+    // highOnlyCount split out; analyticsService exposes HIGH-only highRiskCount.
+    // Handle both contracts without double-counting CRITICAL accounts.
+    const criticalCount = Number(kpis.criticalRiskCount || 0);
+    const highOnlyCount = Number.isFinite(Number(kpis.highOnlyCount))
+      ? Number(kpis.highOnlyCount)
+      : Number(kpis.highRiskCount || 0);
+    const highAndCriticalPopulation = highOnlyCount + criticalCount;
     const prompt = `
 You are the Chief Analytics Officer for an enterprise retail bank.
 Based on the following portfolio statistics:
 - Total Customers: ${kpis.totalCustomers} (Active: ${kpis.activeCustomers}, Churned: ${kpis.churnedCustomers})
 - Baseline Churn Rate: ${kpis.churnRate}%
-- High & Critical Risk Population: ${kpis.highRiskCount + kpis.criticalRiskCount} customers
+- High & Critical Risk Population: ${highAndCriticalPopulation} customers
 - Average Engagement Score: ${kpis.avgEngagementScore}/100
 - Total Monitored Portfolio Balance: ₹${(kpis.totalBalance / 10000000).toFixed(2)} Crores
 - Top SHAP Churn Drivers: ${topDrivers.map((d: any) => d.feature).slice(0, 4).join(", ")}
@@ -121,6 +129,9 @@ Provide a concise 3-bullet point Executive Risk Briefing for senior management o
       }
     }
 
-    return `- Portfolio Risk Concentration: Churn exposure is heavily concentrated among ${kpis.criticalRiskCount} critical-risk accounts, primarily triggered by rapid transaction deceleration and unresolved branch complaints.\n- Digital Channel Deficit: Accounts with digital adoption under 35% exhibit a 3.4x higher churn velocity compared to multi-channel users.\n- Strategic Directive: Execute priority SLA enforcement on the 28 active escalation tickets and launch targeted digital onboarding incentives to stabilize Tier-1 deposit balances.`;
+    const unresolvedTxt = Number.isFinite(Number(kpis.unresolvedComplaints))
+      ? `${kpis.unresolvedComplaints} unresolved complaints`
+      : "unresolved complaints";
+    return `- Portfolio Risk Concentration: Churn exposure is heavily concentrated among ${kpis.criticalRiskCount} critical-risk accounts, primarily triggered by rapid transaction deceleration and unresolved branch complaints.\n- Digital Channel Deficit: Accounts with digital adoption under 35% exhibit a 3.4x higher churn velocity compared to multi-channel users.\n- Strategic Directive: Execute priority SLA enforcement on ${unresolvedTxt} and launch targeted digital onboarding incentives to stabilize Tier-1 deposit balances.`;
   }
 };

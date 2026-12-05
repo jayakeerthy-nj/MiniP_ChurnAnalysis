@@ -7,9 +7,9 @@ import {
   XAxis,
   Tooltip
 } from "recharts";
-import { ArrowDownRight, ArrowRight } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
-export const CriticalRiskTrend = ({ trendData = [] }) => {
+export const CriticalRiskTrend = ({ trendData = [], totalCustomers }) => {
   const chartData = (trendData.length > 0 ? trendData : [
     { month: "Jan", val: 3.8 },
     { month: "Mar", val: 3.2 },
@@ -17,12 +17,25 @@ export const CriticalRiskTrend = ({ trendData = [] }) => {
     { month: "Jul", val: 3.5 },
     { month: "Sep", val: 2.9 },
     { month: "Nov", val: 2.6 }
-  ]).map((d) => ({
-    label: d.month,
-    val: d.criticalRiskCount ? Number(((d.criticalRiskCount / 1200) * 100).toFixed(1)) : (d.val || 2.6)
-  }));
+  ]).map((d) => {
+    const critCount = d.criticalRiskCount ?? d.criticalRisk;
+    const denominator = d.totalCustomers || totalCustomers;
+    const val =
+      d.val !== undefined
+        ? d.val
+        : critCount && denominator
+        ? Number(((critCount / denominator) * 100).toFixed(1))
+        : 0;
+    return { label: d.month, val };
+  });
 
-  const currentVal = chartData[chartData.length - 1]?.val || 2.6;
+  const currentVal = chartData[chartData.length - 1]?.val || 0;
+  const firstVal = chartData[0]?.val;
+  const deltaPct =
+    firstVal !== undefined && chartData.length > 1
+      ? Number((currentVal - firstVal).toFixed(1))
+      : null;
+  const improved = deltaPct !== null && deltaPct <= 0;
 
   return (
     <div className="rounded-[16px] bg-card p-5 ring-1 ring-border flex flex-col justify-between">
@@ -80,9 +93,9 @@ export const CriticalRiskTrend = ({ trendData = [] }) => {
 
       {/* Footer matching Image 2 */}
       <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-[12px]">
-        <span className="inline-flex items-center gap-0.5 text-emerald-400 font-medium">
-          <ArrowDownRight className="w-3.5 h-3.5" />
-          <span>1.2% vs baseline period</span>
+        <span className={`inline-flex items-center gap-0.5 font-medium ${improved ? "text-emerald-400" : "text-red-400"}`}>
+          {improved ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
+          <span>{deltaPct !== null ? `${Math.abs(deltaPct)}% vs baseline period` : "— vs baseline period"}</span>
         </span>
         <Link
           to="/risk"

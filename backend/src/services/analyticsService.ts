@@ -210,9 +210,20 @@ export const analyticsService = {
       ? Math.round((churnedActual / totalCustomers) * 1000) / 10
       : modelProfile.churnRate;
     const effectiveChurnRate = hasOrgFilter ? actualChurnRate : modelProfile.churnRate;
+    // MODEL_PROFILES counts are on a 1200-customer baseline; scale to actual scope size.
+    const profileScale = totalCustomers > 0 ? totalCustomers / 1200 : 0;
 
-    // Transaction volume aggregation
+    // Transaction volume aggregation, scoped via customer join when filtered.
+    // Transactions only carry customerId, so orgFilter must go through customers.
+    const txScopeStages = hasOrgFilter
+      ? [
+          { $lookup: { from: "customers", localField: "customerId", foreignField: "customerId", as: "_cust" } },
+          { $unwind: "$_cust" },
+          { $match: Object.fromEntries(Object.entries(orgFilter).map(([k, v]) => [`_cust.${k}`, v])) }
+        ]
+      : [];
     const monthlyTxAgg = await Transaction.aggregate([
+      ...txScopeStages,
       {
         $group: {
           _id: { year: { $year: { $toDate: "$date" } }, month: { $month: { $toDate: "$date" } } },
@@ -248,7 +259,7 @@ export const analyticsService = {
         activityVolume: txData.count,
         transactionVolume: txData.volume,
         churnRate: monthlyChurnRate,
-        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : modelProfile.criticalRiskCount,
+        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : Math.round(modelProfile.criticalRiskCount * profileScale),
         drainageAmount: Math.round(totalBalance * 0.02)
       });
     }
@@ -306,7 +317,11 @@ export const analyticsService = {
           { level: "HIGH", count: fSummary.highRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.highRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#f97316" },
           { level: "CRITICAL", count: fSummary.criticalRiskCount || 0, percentage: totalCustomers > 0 ? Math.round(((fSummary.criticalRiskCount || 0) / totalCustomers) * 1000) / 10 : 0, color: "#ef4444" }
         ]
-      : modelProfile.riskDistribution;
+      : modelProfile.riskDistribution.map((d) => ({
+          ...d,
+          count: Math.round(d.count * profileScale),
+          percentage: totalCustomers > 0 ? d.percentage : 0
+        }));
 
     return {
       kpis: {
@@ -314,8 +329,8 @@ export const analyticsService = {
         activeCustomers: activeCount,
         churnedCustomers: churnedCount,
         churnRate: effectiveChurnRate,
-        highRiskCount: hasOrgFilter ? (fSummary.highRiskCount || 0) : modelProfile.highRiskCount,
-        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : modelProfile.criticalRiskCount,
+        highRiskCount: hasOrgFilter ? (fSummary.highRiskCount || 0) : Math.round(modelProfile.highRiskCount * profileScale),
+        criticalRiskCount: hasOrgFilter ? (fSummary.criticalRiskCount || 0) : Math.round(modelProfile.criticalRiskCount * profileScale),
         revenueAtRisk: Math.round(fSummary.revenueAtRisk || 0),
         totalBalance: Math.round(totalBalance),
         avgBalance: Math.round(avgBalance),
@@ -339,6 +354,14 @@ export const analyticsService = {
     const modelProfile = resolveModelProfile(modelId, combined);
     const matchStage = Object.keys(orgFilter).length > 0 ? [{ $match: orgFilter }] : [];
 
+    // Scaled high-risk counts must never exceed bucket total (multiplier > 1
+    // e.g. Logistic Regression 1.22 made riskRate exceed 100%).
+    const scaledHighRisk = (highRisk: number, total: number) => {
+      if (!total || total <= 0) return { highRisk: 0, riskRate: 0 };
+      const scaled = Math.min(total, Math.round(highRisk * modelProfile.multiplier));
+      return { highRisk: scaled, riskRate: Math.min(100, Math.round((scaled / total) * 1000) / 10) };
+    };
+
     const ageBuckets = await CustomerFeatures.aggregate([
       ...matchStage,
       {
@@ -361,8 +384,7 @@ export const analyticsService = {
     const riskByAge = ageBuckets.map((b) => ({
       group: ageLabels[String(b._id)] || String(b._id),
       total: b.total,
-      highRisk: Math.round(b.highRisk * modelProfile.multiplier),
-      riskRate: Math.round(((b.highRisk * modelProfile.multiplier) / b.total) * 1000) / 10,
+      ...scaledHighRisk(b.highRisk, b.total),
       avgBalance: Math.round(b.avgBalance)
     }));
 
@@ -401,8 +423,7 @@ export const analyticsService = {
     const riskByDigitalUsage = riskByDigital.map((b) => ({
       tier: digLabels[String(b._id)] || String(b._id),
       total: b.total,
-      highRisk: Math.round(b.highRisk * modelProfile.multiplier),
-      riskRate: Math.round(((b.highRisk * modelProfile.multiplier) / b.total) * 1000) / 10
+      ...scaledHighRisk(b.highRisk, b.total)
     }));
 
     const highRiskWatchlist = await CustomerFeatures.aggregate([
@@ -440,8 +461,7 @@ export const analyticsService = {
       riskByProducts: riskByProducts.map((p) => ({
         products: `${p._id} Product${p._id > 1 ? "s" : ""}`,
         total: p.total,
-        highRisk: Math.round(p.highRisk * modelProfile.multiplier),
-        riskRate: Math.round(((p.highRisk * modelProfile.multiplier) / p.total) * 1000) / 10,
+        ...scaledHighRisk(p.highRisk, p.total),
         avgEngagement: Math.round(p.avgEngagement * 10) / 10
       })),
       riskByDigitalUsage,

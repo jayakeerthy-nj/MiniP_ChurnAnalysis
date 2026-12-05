@@ -106,6 +106,13 @@ export const ChurnAnalytics = () => {
   const xgbMetrics = benchmarkData["XGBoost"] || {};
   const ensembleMetrics = benchmarkData["BankShield-Hybrid Ensemble"] || {};
 
+  const ensembleFP = ensembleMetrics.confusionMatrix?.[0]?.[1];
+  const xgbFP = xgbMetrics.confusionMatrix?.[0]?.[1];
+  const fpDeltaPct =
+    ensembleFP !== undefined && xgbFP
+      ? Math.round(((ensembleFP - xgbFP) / xgbFP) * 100)
+      : null;
+
   const matrixModel = selectedMatrix === "ensemble" ? ensembleMetrics : xgbMetrics;
   const cm = matrixModel.confusionMatrix || [[1717, 12], [19, 252]];
   const [tn, fp] = cm[0] || [1717, 12];
@@ -169,14 +176,14 @@ export const ChurnAnalytics = () => {
             <div className="text-[10px] text-muted font-mono uppercase">False Positives</div>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-lg font-bold font-mono text-emerald-400">
-                12 False Alarms
+                {ensembleFP !== undefined ? `${ensembleFP} False Alarms` : "—"}
               </span>
               <span className="text-[10px] text-muted font-mono line-through">
-                20
+                {xgbFP !== undefined ? xgbFP : "—"}
               </span>
             </div>
             <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
-              -40% Costly Misclassifications
+              {fpDeltaPct !== null ? `${fpDeltaPct > 0 ? "+" : ""}${fpDeltaPct}% Costly Misclassifications` : "—"}
             </div>
           </div>
 
@@ -259,12 +266,12 @@ export const ChurnAnalytics = () => {
                         {isWinner && <Award className="w-3.5 h-3.5 text-primary shrink-0" />}
                         <span>{name}</span>
                         {isWinner && (
-                          <span className="px-1.5 py-0.2 bg-primary/20 text-primary border border-primary/30 text-[9px] rounded font-mono uppercase ml-1">
+                          <span className="px-1.5 py-0.5 bg-primary/20 text-primary border border-primary/30 text-[9px] rounded font-mono uppercase ml-1">
                             Selected
                           </span>
                         )}
                         {isBaseline && (
-                          <span className="px-1.5 py-0.2 bg-surface-subtle text-muted border border-border text-[9px] rounded font-mono uppercase ml-1">
+                          <span className="px-1.5 py-0.5 bg-surface-subtle text-muted border border-border text-[9px] rounded font-mono uppercase ml-1">
                             Baseline
                           </span>
                         )}

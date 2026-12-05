@@ -24,6 +24,7 @@ services:
       - PORT=8000
       - ARTIFACTS_DIR=/app/artifacts
       - DATA_DIR=/app/data
+      - ML_SERVICE_API_KEY=${ML_SERVICE_API_KEY:-aegis_ml_internal_key}
     volumes:
       - ./ml-service/artifacts:/app/artifacts
       - ./data:/app/data

@@ -34,7 +34,12 @@ export const organizationController = {
 
   async getBranches(req: Request, res: Response): Promise<void> {
     const requestedStateId = req.query.stateId as string | undefined;
-    if (requestedStateId && requestedStateId !== "ALL" && req.orgScope!.level === "STATE" && requestedStateId !== req.orgScope!.stateId) {
+    if (
+      requestedStateId &&
+      requestedStateId !== "ALL" &&
+      ((req.orgScope!.level === "STATE" && requestedStateId !== req.orgScope!.stateId) ||
+        (req.orgScope!.level === "BRANCH" && req.orgScope!.stateId && requestedStateId !== req.orgScope!.stateId))
+    ) {
       res.status(403).json({
         success: false,
         error: `Forbidden: Cannot query branches for state ${requestedStateId}`

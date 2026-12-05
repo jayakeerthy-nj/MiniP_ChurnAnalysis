@@ -67,7 +67,7 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
       {/* Mobile Drawer Backdrop */}
       {!collapsed && (
         <div
-          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-30 md:hidden animate-fade-in"
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm z-30 md:hidden animate-fade-in"
           onClick={() => setCollapsed(true)}
           aria-hidden="true"
         />

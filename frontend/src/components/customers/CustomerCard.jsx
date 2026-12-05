@@ -39,19 +39,19 @@ export const CustomerCard = ({ customer }) => {
           <div>
             <span className="text-[10px] text-muted uppercase block">Tenure</span>
             <span className="text-neutral-300">
-              {customer.tenureMonths || 12} Months
+              {customer.tenureMonths ?? 12} Months
             </span>
           </div>
           <div>
             <span className="text-[10px] text-muted uppercase block">Products</span>
             <span className="text-neutral-300">
-              {customer.numberOfProducts || 1} Active
+              {customer.numberOfProducts ?? 1} Active
             </span>
           </div>
           <div>
             <span className="text-[10px] text-muted uppercase block">Engagement</span>
             <span className="text-neutral-300">
-              {customer.engagementScore || 50}/100
+              {customer.engagementScore ?? 50}/100
             </span>
           </div>
         </div>

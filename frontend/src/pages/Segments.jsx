@@ -58,14 +58,21 @@ export const Segments = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {segments.map((seg) => {
           const metrics = seg.metrics || {};
-          const churnRate = metrics.avgChurnProbability || seg.churnRate || 0;
+          const rawChurnRate = metrics.avgChurnProbability ?? seg.churnRate ?? 0;
+          const churnPct = rawChurnRate > 0 && rawChurnRate <= 1 && metrics.avgChurnProbability !== undefined
+            ? rawChurnRate * 100
+            : rawChurnRate;
+          const digitalAdoption = metrics.avgDigitalUsage ?? seg.digitalUsage ?? seg.avgDigitalUsage ?? 0;
+          const engagement = metrics.avgEngagementScore ?? seg.avgEngagement ?? 50;
+          const avgProducts = metrics.avgProducts ?? seg.avgProducts ?? 1;
+          const avgBalance = metrics.avgBalance ?? seg.avgBalance ?? 0;
           return (
             <Card
               key={seg.clusterId}
-              title={seg.clusterName || `Cluster #${seg.clusterId}`}
+              title={seg.label || seg.clusterName || `Cluster #${seg.clusterId}`}
               badge={
                 <span className="text-[10px] font-mono bg-primary/15 text-primary border border-primary/30 px-1.5 py-0.5 rounded">
-                  {formatNumber(seg.size || seg.count)} Accounts
+                  {formatNumber(seg.size ?? seg.count ?? 0)} Accounts
                 </span>
               }
               subtitle={seg.description || "Behavioral archetype cohort"}
@@ -75,29 +82,29 @@ export const Segments = () => {
                   <div>
                     <span className="text-[10px] text-muted uppercase block">Avg Balance</span>
                     <span className="text-white font-bold">
-                      {formatCurrency(metrics.avgBalance || seg.avgBalance)}
+                      {formatCurrency(avgBalance)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted uppercase block">Churn Rate</span>
                     <span
                       className={`font-bold ${
-                        churnRate > 0.3 ? "text-red-400" : "text-emerald-400"
+                        churnPct >= 20 ? "text-red-400" : churnPct >= 12 ? "text-amber-400" : "text-emerald-400"
                       }`}
                     >
-                      {formatPercent(churnRate)}
+                      {formatPercent(churnPct)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted uppercase block">Engagement</span>
                     <span className="text-neutral-200">
-                      {(metrics.avgEngagementScore || seg.avgEngagement || 50).toFixed(0)} / 100
+                      {Number(engagement).toFixed(0)} / 100
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted uppercase block">Digital Adoption</span>
                     <span className="text-primary font-semibold">
-                      {formatPercent(metrics.avgDigitalUsage || seg.avgDigitalUsage || 0)}
+                      {formatPercent(digitalAdoption)}
                     </span>
                   </div>
                 </div>
@@ -105,7 +112,7 @@ export const Segments = () => {
                 <div className="pt-2 border-t border-border flex items-center justify-between text-[11px]">
                   <span className="text-muted">Product Holdings:</span>
                   <span className="text-white font-bold">
-                    {(metrics.avgProducts || seg.avgProducts || 1).toFixed(1)} avg
+                    {Number(avgProducts).toFixed(1)} avg
                   </span>
                 </div>
 

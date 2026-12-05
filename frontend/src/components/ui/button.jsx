@@ -13,9 +13,9 @@ const buttonVariants = cva(
         primary:
           "bg-primary text-primary-foreground hover:bg-primary/90 border border-primary/60 shadow-sm",
         secondary:
-          "bg-surface-subtle text-neutral-200 hover:bg-surface-hover hover:text-white border border-border shadow-xs",
+          "bg-surface-subtle text-neutral-200 hover:bg-surface-hover hover:text-white border border-border shadow-sm",
         destructive:
-          "bg-rose-950/70 text-rose-300 hover:bg-rose-900/80 border border-rose-700/50 shadow-xs",
+          "bg-rose-950/70 text-rose-300 hover:bg-rose-900/80 border border-rose-700/50 shadow-sm",
         outline:
           "border border-border bg-background/50 hover:bg-surface-hover text-neutral-200 hover:text-white",
         ghost:

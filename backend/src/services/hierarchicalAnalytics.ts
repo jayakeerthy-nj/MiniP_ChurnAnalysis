@@ -96,6 +96,7 @@ async function computeCoreScopeStats(
   };
 
   // If a non-default ML model is selected, run live ML batch scoring on the scope
+  let livePredictions: { customerId: string; churnProbability: number; riskLevel: string }[] | null = null;
   if (modelId !== "bankshield_hybrid" || (combinedModels && combinedModels.length > 0)) {
     const docs = await CustomerFeatures.find(orgFilter).limit(5000).lean();
     if (docs.length > 0) {
@@ -105,6 +106,15 @@ async function computeCoreScopeStats(
         f.highRiskCount = Math.round(batch.summary.highRiskCount * scale);
         f.criticalRiskCount = Math.round(batch.summary.criticalRiskCount * scale);
         f.revenueAtRisk = Math.round(batch.summary.revenueAtRisk * scale);
+        if (batch.predictions?.length) {
+          livePredictions = batch.predictions;
+          const liveCounts: Record<string, number> = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
+          for (const p of batch.predictions) {
+            if (p.riskLevel in liveCounts) liveCounts[p.riskLevel] += 1;
+          }
+          f.lowRiskCount = Math.round(liveCounts.LOW * scale);
+          f.mediumRiskCount = Math.round(liveCounts.MEDIUM * scale);
+        }
       }
     }
   }
@@ -116,9 +126,11 @@ async function computeCoreScopeStats(
     ? Math.round(((totalCustomers - churnedCustomers) / totalCustomers) * 1000) / 10
     : 0;
 
+  const useLiveDistribution = livePredictions !== null && livePredictions.length > 0;
   const riskMap = new Map<string, number>(riskBuckets.map((r) => [r._id || "LOW", r.count]));
+  const liveCountByLevel: Record<string, number> = { LOW: f.lowRiskCount || 0, MEDIUM: f.mediumRiskCount || 0, HIGH: f.highRiskCount || 0, CRITICAL: f.criticalRiskCount || 0 };
   const riskDistribution = ["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((level) => {
-    const count = riskMap.get(level) || 0;
+    const count = useLiveDistribution ? (liveCountByLevel[level] || 0) : (riskMap.get(level) || 0);
     return {
       level,
       count,
@@ -135,7 +147,7 @@ async function computeCoreScopeStats(
       const meta = segMetaMap.get(s._id);
       return {
         clusterId: s._id,
-        clusterName: meta?.clusterName || `Cluster ${s._id}`,
+        clusterName: meta?.label || meta?.clusterName || `Cluster ${s._id}`,
         count: s.count,
         percentage: totalCustomers > 0 ? Math.round((s.count / totalCustomers) * 1000) / 10 : 0,
         churnRate: s.count > 0 ? Math.round((s.churned / s.count) * 1000) / 10 : 0,
@@ -144,12 +156,16 @@ async function computeCoreScopeStats(
       };
     });
 
-  // Monthly trend grounded on scope churnRate + transaction activity
-  const customerIdsForTx = hasFilter
-    ? (await Customer.find(orgFilter).select("customerId").limit(500).lean()).map((x) => x.customerId)
-    : null;
-
-  const txMatch = customerIdsForTx ? [{ $match: { customerId: { $in: customerIdsForTx } } }] : [];
+  // Monthly trend grounded on scope churnRate + transaction activity.
+  // Join transactions to customers so scoped activity covers the whole
+  // scope (no 500-customer ID cap).
+  const txMatch = hasFilter
+    ? [
+        { $lookup: { from: "customers", localField: "customerId", foreignField: "customerId", as: "_cust" } },
+        { $unwind: "$_cust" },
+        { $match: Object.fromEntries(Object.entries(orgFilter).map(([k, v]) => [`_cust.${k}`, v])) }
+      ]
+    : [];
   const monthlyTxAgg = await Transaction.aggregate([
     ...txMatch,
     {
@@ -206,7 +222,8 @@ async function computeCoreScopeStats(
     },
     riskDistribution,
     segmentDistribution,
-    monthlyTrend
+    monthlyTrend,
+    livePredictions: livePredictions ?? undefined
   };
 }
 
@@ -389,10 +406,20 @@ export const hierarchicalAnalytics = {
       "0.6": "60-80%",
       "0.8": "80-100%"
     };
-    const probabilityDistribution = probBuckets.map((b) => ({
-      range: probLabels[String(b._id)] || String(b._id),
-      count: b.count
-    }));
+    const probabilityDistribution = core.livePredictions?.length
+      ? ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"].map((range, idx) => {
+          const lo = idx * 0.2;
+          const hi = lo + 0.2;
+          const rawCount = core.livePredictions!.filter(
+            (p) => p.churnProbability >= lo && (idx === 4 ? p.churnProbability <= 1 : p.churnProbability < hi)
+          ).length;
+          const scale = core.kpis.totalCustomers > 0 ? core.kpis.totalCustomers / core.livePredictions!.length : 1;
+          return { range, count: Math.round(rawCount * scale) };
+        })
+      : probBuckets.map((b) => ({
+          range: probLabels[String(b._id)] || String(b._id),
+          count: b.count
+        }));
 
     return {
       level: "BRANCH",
