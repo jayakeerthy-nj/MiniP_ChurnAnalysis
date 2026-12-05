@@ -55,7 +55,7 @@ The predictive core runs **BankShield-Hybrid**: a 5-fold stratified stacking ens
 ```
 MiniP_ChurnAnalysis/
 ├── frontend/
-│   ├── public/                   # favicon.svg (cmd. mark), architecture.html
+│   ├── public/                   # favicon.svg (cmd. mark), architecture.html, churn-analytics.html
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── common/           # CmdLogo, ModelSelector, ErrorBanner, ErrorBoundary
@@ -68,7 +68,7 @@ MiniP_ChurnAnalysis/
 │   │   │   └── ui/               # button, card, badge, Table, Loading, radial-orbital-timeline
 │   │   ├── pages/                # Landing, Login, Dashboard, NationalDashboard, StateDashboard, BranchDashboard,
 │   │   │                         # StatesDirectory, BranchesDirectory, Customers, CustomerDetail, Segments,
-│   │   │                         # Risk, ChurnAnalytics, Recommendations, Simulator, Reports, Admin
+│   │   │                         # Risk, Recommendations, Simulator, Reports, Admin
 │   │   ├── context/              # AuthContext, ModelContext
 │   │   └── services/api.js       # Axios API client (authApi, customerApi, analyticsApi, organizationApi, etc.)
 │   ├── nginx.conf                # Production SPA + /api reverse proxy
@@ -187,6 +187,7 @@ Service URLs in Docker Compose:
 ```bash
 npm run build                        # TypeScript + schema.sql copy (backend) + Vite (frontend)
 npm --prefix backend run test:unit   # Hierarchy & RBAC unit tests (7 tests)
-npm run test:ml                      # ML service pytest suite (18 tests)
+npm run test:frontend                # Frontend Vitest + RTL tests (9 tests)
+npm run test:ml                      # ML service pytest suite (20 tests)
 npm run test:backend                 # Live PostgreSQL integration suite (5 tests)
 ```

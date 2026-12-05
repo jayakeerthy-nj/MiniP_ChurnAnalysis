@@ -126,6 +126,7 @@ eggs/
 *.db-journal
 dump.rdb
 *.sql
+!backend/src/db/schema.sql
 *.dump
 
 # -----------------------------------------------------------------------------
@@ -174,3 +175,4 @@ scratch/
 **/scratch/
 
 PROJECT_AUDIT_REPORT.html
+.agents/

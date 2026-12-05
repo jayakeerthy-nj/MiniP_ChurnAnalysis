@@ -14,20 +14,40 @@ if (fs.existsSync(localEnv)) {
   dotenv.config();
 }
 
+const nodeEnv = process.env.NODE_ENV || "development";
+const isProduction = nodeEnv === "production";
+
+const jwtAccessSecret =
+  process.env.JWT_ACCESS_SECRET ||
+  (isProduction ? "" : "aegis_dev_access_jwt_key_2026");
+const jwtRefreshSecret =
+  process.env.JWT_REFRESH_SECRET ||
+  (isProduction ? "" : "aegis_dev_refresh_jwt_key_2026");
+
+if (isProduction && (!jwtAccessSecret || !jwtRefreshSecret)) {
+  throw new Error(
+    "Missing required JWT_ACCESS_SECRET or JWT_REFRESH_SECRET environment variables in production"
+  );
+}
+
 export const ENV = {
   PORT: parseInt(process.env.PORT || "5000", 10),
-  NODE_ENV: process.env.NODE_ENV || "development",
+  NODE_ENV: nodeEnv,
   DATABASE_URL: process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:5433/banking_churn",
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
   BACKEND_URL: process.env.BACKEND_URL || "http://localhost:5000",
-  JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || "aegis_super_secret_access_jwt_key_2026",
-  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || "aegis_super_secret_refresh_jwt_key_2026",
+  JWT_ACCESS_SECRET: jwtAccessSecret,
+  JWT_REFRESH_SECRET: jwtRefreshSecret,
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || "15m",
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   ML_SERVICE_URL: process.env.ML_SERVICE_URL || "http://127.0.0.1:8000",
-  ML_SERVICE_API_KEY: process.env.ML_SERVICE_API_KEY || "aegis_ml_internal_key",
+  ML_SERVICE_API_KEY: process.env.ML_SERVICE_API_KEY || (isProduction ? "" : "aegis_ml_internal_key"),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || ""
 };
+
+if (isProduction && !ENV.ML_SERVICE_API_KEY) {
+  throw new Error("Missing required ML_SERVICE_API_KEY environment variable in production");
+}
 
 if (!process.env.GEMINI_API_KEY) {
   console.warn("??  GEMINI_API_KEY is not set. Generative AI summaries will use realistic rule-based fallback responses.");

@@ -271,3 +271,98 @@ def test_behavioral_signals_high_risk():
         assert result["highSeverityCount"] > 0
     except ImportError:
         pytest.skip("Behavioral features not available")
+
+
+def test_models_catalog_and_all_loaded_models():
+    """Every loaded model (single & ensemble) must return calibrated probabilities in (0, 1) and attributions."""
+    from app.main import STANDALONE_MODELS
+
+    catalog = client.get("/models")
+    assert catalog.status_code == 200
+    body = catalog.json()
+    assert body["defaultModel"] == "bankshield_hybrid"
+    assert len(body["models"]) >= 5
+
+    loaded_ids = ["bankshield_hybrid"] + [
+        mid for mid, m in STANDALONE_MODELS.items() if m is not None
+    ]
+    for model_id in loaded_ids:
+        pred = client.post(
+            "/predict",
+            json={"features": MID_RISK_FEATURES, "modelId": model_id},
+        )
+        assert pred.status_code == 200, f"{model_id} failed /predict: {pred.text}"
+        p_data = pred.json()
+        assert 0.0 < p_data["churnProbability"] < 1.0, f"{model_id} saturated probability"
+        assert p_data["riskLevel"] in ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        assert len(p_data["topRiskFactors"]) + len(p_data["protectiveFactors"]) > 0
+
+        sim = client.post(
+            "/simulate",
+            json={
+                "originalFeatures": MID_RISK_FEATURES,
+                "modifications": {"unresolvedComplaints": 0, "digitalUsagePercentage": 80.0},
+                "modelId": model_id,
+            },
+        )
+        assert sim.status_code == 200, f"{model_id} failed /simulate: {sim.text}"
+        s_data = sim.json()
+        assert 0.0 <= s_data["originalChurnProbability"] <= 1.0
+        assert 0.0 <= s_data["simulatedChurnProbability"] <= 1.0
+
+        batch = client.post(
+            "/predict/batch",
+            json={
+                "customers": [{"customerId": "CUST-TEST-1", **MID_RISK_FEATURES}],
+                "modelId": model_id,
+            },
+        )
+        assert batch.status_code == 200, f"{model_id} failed /predict/batch: {batch.text}"
+        b_pred = batch.json()["predictions"][0]
+        assert 0.0 < b_pred["churnProbability"] < 1.0
+
+
+def test_two_model_combination_blend():
+    """Combined 2-model predictions must blend standalone probabilities across /predict, /simulate, and /predict/batch."""
+    from app.main import STANDALONE_MODELS
+
+    loaded_standalone = [mid for mid, m in STANDALONE_MODELS.items() if m is not None]
+    if len(loaded_standalone) < 2:
+        pytest.skip("Need at least two loaded standalone models")
+
+    pair = loaded_standalone[:2]
+    pred = client.post(
+        "/predict",
+        json={
+            "features": MID_RISK_FEATURES,
+            "modelId": "combined",
+            "combinedModels": pair,
+        },
+    )
+    assert pred.status_code == 200
+    data = pred.json()
+    assert 0.0 < data["churnProbability"] < 1.0
+    assert data["combinedModels"] == pair
+
+    sim = client.post(
+        "/simulate",
+        json={
+            "originalFeatures": MID_RISK_FEATURES,
+            "modifications": {"transactionsPerMonth": 15.0},
+            "modelId": "combined",
+            "combinedModels": pair,
+        },
+    )
+    assert sim.status_code == 200
+    assert 0.0 <= sim.json()["simulatedChurnProbability"] <= 1.0
+
+    batch = client.post(
+        "/predict/batch",
+        json={
+            "customers": [{"customerId": "CUST-COMB-1", **MID_RISK_FEATURES}],
+            "modelId": "combined",
+            "combinedModels": pair,
+        },
+    )
+    assert batch.status_code == 200
+    assert 0.0 < batch.json()["predictions"][0]["churnProbability"] < 1.0

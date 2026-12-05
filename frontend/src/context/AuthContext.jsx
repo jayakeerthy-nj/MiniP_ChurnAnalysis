@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { authApi } from "../services/api";
 
-export const DEMO_PROFILES = {
+const DEV_DEMO_PROFILES = {
   "National Admin": {
     email: "admin@bank.com",
     pass: "Admin@123",
@@ -70,6 +70,8 @@ export const DEMO_PROFILES = {
   }
 };
 
+export const DEMO_PROFILES = import.meta.env.DEV ? DEV_DEMO_PROFILES : {};
+
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
@@ -125,26 +127,28 @@ export const AuthProvider = ({ children }) => {
       }
       return false;
     } catch (err) {
-      // Offline / Demo fallback matching credentials
-      const matched = Object.values(DEMO_PROFILES).find(
-        (p) => p.email.toLowerCase() === trimmedEmail && p.pass === password
-      );
-      if (matched) {
-        const mockToken = `demo_jwt_${Date.now()}`;
-        localStorage.setItem("aegis_access_token", mockToken);
-        setToken(mockToken);
-        setUser({
-          userId: `USR-${matched.role}-${matched.hierarchyLevel}`,
-          name: matched.name,
-          email: matched.email,
-          role: matched.role,
-          hierarchyLevel: matched.hierarchyLevel,
-          stateId: matched.stateId,
-          branchId: matched.branchId,
-          title: matched.title,
-          branch: matched.branch
-        });
-        return true;
+      // Offline / Demo fallback is strictly gated to local development mode
+      if (import.meta.env.DEV) {
+        const matched = Object.values(DEMO_PROFILES).find(
+          (p) => p.email.toLowerCase() === trimmedEmail && p.pass === password
+        );
+        if (matched) {
+          const mockToken = `demo_jwt_${Date.now()}`;
+          localStorage.setItem("aegis_access_token", mockToken);
+          setToken(mockToken);
+          setUser({
+            userId: `USR-${matched.role}-${matched.hierarchyLevel}`,
+            name: matched.name,
+            email: matched.email,
+            role: matched.role,
+            hierarchyLevel: matched.hierarchyLevel,
+            stateId: matched.stateId,
+            branchId: matched.branchId,
+            title: matched.title,
+            branch: matched.branch
+          });
+          return true;
+        }
       }
 
       const errMsg = err.response?.data?.error || "Invalid email or password";

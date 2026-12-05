@@ -1,14 +1,13 @@
 import React from "react";
 import { NavLink, useNavigate, Link } from "react-router-dom";
 import clsx from "clsx";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth, DEMO_PROFILES } from "../../context/AuthContext";
 import { CmdLogo } from "../common/CmdLogo";
 import {
   LayoutDashboard,
   Users,
   PieChart,
   ShieldAlert,
-  TrendingDown,
   Sparkles,
   Sliders,
   FileText,
@@ -38,7 +37,6 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
     { to: "/customers", label: hierarchyLevel === "BRANCH" ? "Customers" : "Customer Intelligence", icon: Users, levels: ["NATIONAL", "STATE", "BRANCH"] },
     { to: "/segments", label: "Segments", icon: PieChart, levels: ["NATIONAL", "STATE"], roles: ["ADMIN", "ANALYST"] },
     { to: "/risk", label: hierarchyLevel === "BRANCH" ? "Risk Monitoring" : "Risk Analytics", icon: ShieldAlert, levels: ["NATIONAL", "STATE", "BRANCH"] },
-    { to: "/churn", label: "Churn Analytics", icon: TrendingDown, levels: ["NATIONAL", "STATE", "BRANCH"] },
     { to: "/recommendations", label: "Retention Strategies", icon: Sparkles, levels: ["NATIONAL", "STATE", "BRANCH"] },
     { to: "/simulator", label: "What-If Simulator", icon: Sliders, levels: ["NATIONAL", "STATE", "BRANCH"], roles: ["ADMIN", "ANALYST"] },
     { to: "/reports", label: "Reports", icon: FileText, levels: ["NATIONAL", "STATE", "BRANCH"] }
@@ -220,30 +218,32 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
               {hierarchyLevel}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-1">
-            {[
-              { label: "NAT", key: "National Admin", active: hierarchyLevel === "NATIONAL" && currentRole === "ADMIN" },
-              { label: "KA-ST", key: "Karnataka State HQ", active: hierarchyLevel === "STATE" && user?.stateId === "ST-KA" },
-              { label: "BLR-BR", key: "Bengaluru Branch", active: hierarchyLevel === "BRANCH" && user?.branchId === "BR-KA-001" }
-            ].map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={async () => {
-                  await switchProfile(opt.key);
-                  navigate("/dashboard");
-                }}
-                className={clsx(
-                  "py-1 px-1 text-[10px] font-mono rounded font-semibold border text-center transition-all",
-                  opt.active
-                    ? "bg-white text-black border-white shadow-sm"
-                    : "bg-surface-subtle text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700"
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          {Object.keys(DEMO_PROFILES).length > 0 && (
+            <div className="grid grid-cols-3 gap-1">
+              {[
+                { label: "NAT", key: "National Admin", active: hierarchyLevel === "NATIONAL" && currentRole === "ADMIN" },
+                { label: "KA-ST", key: "Karnataka State HQ", active: hierarchyLevel === "STATE" && user?.stateId === "ST-KA" },
+                { label: "BLR-BR", key: "Bengaluru Branch", active: hierarchyLevel === "BRANCH" && user?.branchId === "BR-KA-001" }
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={async () => {
+                    await switchProfile(opt.key);
+                    navigate("/dashboard");
+                  }}
+                  className={clsx(
+                    "py-1 px-1 text-[10px] font-mono rounded font-semibold border text-center transition-all",
+                    opt.active
+                      ? "bg-white text-black border-white shadow-sm"
+                      : "bg-surface-subtle text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div className="py-2 flex justify-center border-t border-border bg-panel">

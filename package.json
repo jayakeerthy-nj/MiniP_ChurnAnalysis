@@ -12,8 +12,9 @@
     "seed": "npm --prefix backend run seed",
     "train": "cd ml-service && (test -f venv/bin/python3 && ./venv/bin/python3 training/train.py || python3 training/train.py)",
     "test:ml": "cd ml-service && (test -f venv/bin/python3 && ./venv/bin/python3 -m pytest tests/ -v || python3 -m pytest tests/ -v)",
+    "test:frontend": "npm --prefix frontend run test",
     "test:backend": "cd backend && npm run test",
-    "test": "npm run test:backend && npm run test:ml"
+    "test": "npm run test:backend && npm run test:frontend && npm run test:ml"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

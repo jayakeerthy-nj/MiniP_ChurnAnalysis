@@ -2,6 +2,8 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { formatCurrency } from "../../utils/formatters";
 import { ArrowRight, ExternalLink } from "lucide-react";
+import { useWatchlistPagination } from "../../hooks/useWatchlistPagination";
+import { WatchlistSearchInput, WatchlistPaginationBar } from "../common/WatchlistControls";
 
 const AVATARS = [
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=faces&q=80",
@@ -13,9 +15,19 @@ const AVATARS = [
 ];
 
 export const HighRiskCustomers = ({ watchlist = [] }) => {
+  const {
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    totalPages,
+    totalFiltered,
+    paginatedItems
+  } = useWatchlistPagination(watchlist, 8);
+
   return (
     <div className="rounded-[16px] bg-card p-5 ring-1 ring-border">
-      <div className="flex items-start justify-between gap-3 mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="text-[16px] font-semibold text-foreground tracking-[-0.01em]">
             High-Vulnerability Watchlist
@@ -24,13 +36,21 @@ export const HighRiskCustomers = ({ watchlist = [] }) => {
             Top accounts flagged with critical attrition probability for priority outreach
           </p>
         </div>
-        <Link
-          to="/customers?risk=HIGH"
-          className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground hover:text-white transition-colors"
-        >
-          <span>Full Watchlist</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center gap-3 flex-wrap">
+          <WatchlistSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search watchlist..."
+            className="w-52"
+          />
+          <Link
+            to="/customers?risk=HIGH"
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground hover:text-white transition-colors shrink-0"
+          >
+            <span>Full Watchlist</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       <div className="overflow-x-auto -mx-5 px-5">
@@ -46,14 +66,14 @@ export const HighRiskCustomers = ({ watchlist = [] }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-border/40">
-            {watchlist.length === 0 ? (
+            {paginatedItems.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-muted-foreground font-mono">
-                  No critical accounts in current watch window
+                  {searchQuery ? "No watchlist accounts match your filter" : "No critical accounts in current watch window"}
                 </td>
               </tr>
             ) : (
-              watchlist.map((item, idx) => {
+              paginatedItems.map((item, idx) => {
                 const avatarUrl = AVATARS[idx % AVATARS.length];
                 return (
                   <tr key={item.customerId || idx} className="hover:bg-muted/30 transition-colors">
@@ -111,13 +131,22 @@ export const HighRiskCustomers = ({ watchlist = [] }) => {
         </table>
       </div>
 
-      <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>
-          BankShield-Hybrid real-time scoring (XGBoost + CatBoost + LightGBM).
-        </span>
-        <span className="font-mono">
-          Model v2.4
-        </span>
+      <div className="pt-3 mt-2 border-t border-border space-y-2">
+        <WatchlistPaginationBar
+          page={page}
+          totalPages={totalPages}
+          totalFiltered={totalFiltered}
+          shownCount={paginatedItems.length}
+          onPageChange={setPage}
+        />
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>
+            BankShield-Hybrid real-time scoring (XGBoost + CatBoost + LightGBM).
+          </span>
+          <span className="font-mono">
+            Model v2.4
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -198,6 +198,14 @@ export const Landing = () => {
               Capabilities
             </button>
             <a
+              href="/churn-analytics.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors"
+            >
+              Churn Analytics
+            </a>
+            <a
               href="/architecture.html"
               target="_blank"
               rel="noopener noreferrer"
@@ -509,6 +517,22 @@ export const Landing = () => {
             <span className="text-zinc-400">Churn Modeling &amp; Decision Engine</span>
           </div>
           <div className="flex items-center gap-6">
+            <a
+              href="/churn-analytics.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors"
+            >
+              Churn Analytics
+            </a>
+            <a
+              href="/architecture.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors"
+            >
+              Architecture
+            </a>
             <Link to="/login" className="hover:text-white transition-colors">
               Sign in
             </Link>

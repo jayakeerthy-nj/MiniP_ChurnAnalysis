@@ -5,8 +5,9 @@ import { useAuth, DEMO_PROFILES } from "../context/AuthContext";
 import { CmdLogo } from "../components/common/CmdLogo";
 
 export const Login = () => {
-  const [email, setEmail] = useState("analyst@bank.com");
-  const [password, setPassword] = useState("Analyst@123");
+  const demoEntries = Object.keys(DEMO_PROFILES);
+  const [email, setEmail] = useState(import.meta.env.DEV ? "analyst@bank.com" : "");
+  const [password, setPassword] = useState(import.meta.env.DEV ? "Analyst@123" : "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -136,34 +137,36 @@ export const Login = () => {
             </button>
           </form>
 
-          {/* Quick Demo Access */}
-          <div className="pt-4 border-t border-neutral-800/80 space-y-2">
-            <div className="text-[10.5px] font-medium text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Demo Security Roles</span>
-              <span className="text-primary font-normal text-[10px]">One-Click Access</span>
+          {/* Quick Demo Access (Dev only) */}
+          {demoEntries.length > 0 && (
+            <div className="pt-4 border-t border-neutral-800/80 space-y-2">
+              <div className="text-[10.5px] font-medium text-neutral-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Demo Security Roles</span>
+                <span className="text-primary font-normal text-[10px]">One-Click Access</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {demoEntries.map((key) => {
+                  const p = DEMO_PROFILES[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => handleQuickDemo(key)}
+                      disabled={submitting}
+                      className="p-2 text-left bg-neutral-900 hover:bg-neutral-800/80 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-all group cursor-pointer"
+                    >
+                      <div className="text-[10px] font-semibold text-primary">
+                        {p.hierarchyLevel}
+                      </div>
+                      <div className="text-[11px] font-normal text-neutral-200 truncate mt-0.5">
+                        {key}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {Object.keys(DEMO_PROFILES).map((key) => {
-                const p = DEMO_PROFILES[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => handleQuickDemo(key)}
-                    disabled={submitting}
-                    className="p-2 text-left bg-neutral-900 hover:bg-neutral-800/80 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-all group cursor-pointer"
-                  >
-                    <div className="text-[10px] font-semibold text-primary">
-                      {p.hierarchyLevel}
-                    </div>
-                    <div className="text-[11px] font-normal text-neutral-200 truncate mt-0.5">
-                      {key}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Back Link */}

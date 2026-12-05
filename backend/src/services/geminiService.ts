@@ -97,9 +97,7 @@ Strictly adhere to the numbers provided. Do not hallucinate external figures.
   },
 
   async generateExecutiveBrief(kpis: any, topDrivers: any[]): Promise<string> {
-    // hierarchicalAnalytics exposes highRiskCount as HIGH+CRITICAL with
-    // highOnlyCount split out; analyticsService exposes HIGH-only highRiskCount.
-    // Handle both contracts without double-counting CRITICAL accounts.
+    // High-risk KPI combines HIGH + CRITICAL, with highOnlyCount split out when present.
     const criticalCount = Number(kpis.criticalRiskCount || 0);
     const highOnlyCount = Number.isFinite(Number(kpis.highOnlyCount))
       ? Number(kpis.highOnlyCount)

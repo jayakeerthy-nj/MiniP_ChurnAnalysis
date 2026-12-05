@@ -7,6 +7,8 @@ import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Loading } from "../components/ui/Loading";
 import { ErrorBanner } from "../components/common/ErrorBanner";
+import { useWatchlistPagination } from "../hooks/useWatchlistPagination";
+import { WatchlistSearchInput, WatchlistPaginationBar } from "../components/common/WatchlistControls";
 import { HierarchyMetricsGrid } from "../components/hierarchy/HierarchyMetricsGrid";
 import { ChurnTrend } from "../components/dashboard/ChurnTrend";
 import { RiskOverview } from "../components/dashboard/RiskOverview";
@@ -63,6 +65,17 @@ export const BranchDashboard = ({ branchIdProp }) => {
     fetchData();
   }, [fetchData]);
 
+  const topAtRiskCustomers = data?.topAtRiskCustomers || [];
+  const {
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    totalPages,
+    totalFiltered,
+    paginatedItems
+  } = useWatchlistPagination(topAtRiskCustomers, 10);
+
   if (loading && !data) {
     return <Loading message="Loading Branch Customer Intelligence..." fullPage />;
   }
@@ -74,7 +87,6 @@ export const BranchDashboard = ({ branchIdProp }) => {
   const probabilityDistribution = data?.probabilityDistribution || [];
   const segmentDistribution = data?.segmentDistribution || [];
   const monthlyTrend = data?.monthlyTrend || [];
-  const topAtRiskCustomers = data?.topAtRiskCustomers || [];
 
   const kpiItems = [
     { label: "Total Customers", value: kpis.totalCustomers || 0, sub: branch.branchCode || branchId },
@@ -172,6 +184,14 @@ export const BranchDashboard = ({ branchIdProp }) => {
       <Card
         title="Top At-Risk Branch Customers"
         subtitle="Highest predicted churn probability accounts in this branch"
+        badge={
+          <WatchlistSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search branch watchlist..."
+            className="w-52"
+          />
+        }
         bodyClassName="p-0"
       >
         <div className="overflow-x-auto">
@@ -187,27 +207,44 @@ export const BranchDashboard = ({ branchIdProp }) => {
               </tr>
             </thead>
             <tbody>
-              {topAtRiskCustomers.map((c) => (
-                <tr key={c.customerId}>
-                  <td>
-                    <div className="font-medium text-white">{c.name}</div>
-                    <div className="text-[11px] font-mono text-zinc-500">{c.customerId}</div>
-                  </td>
-                  <td className="font-mono">{formatCurrency(c.currentBalance)}</td>
-                  <td>
-                    <CustomerRiskBadge level={c.predictedRiskLevel} probability={c.predictedChurnProb} />
-                  </td>
-                  <td className="font-mono">{c.transactionsPerMonth}</td>
-                  <td className="font-mono text-zinc-400">{c.unresolvedComplaints} open</td>
-                  <td className="text-right font-mono">
-                    <Link to={`/customers/${c.customerId}`} className="text-[11px] text-white hover:underline font-medium">
-                      Customer 360 &rarr;
-                    </Link>
+              {paginatedItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-muted-foreground font-mono">
+                    {searchQuery ? "No branch watchlist accounts match your filter" : "No high-risk accounts in this branch"}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                paginatedItems.map((c) => (
+                  <tr key={c.customerId}>
+                    <td>
+                      <div className="font-medium text-white">{c.name}</div>
+                      <div className="text-[11px] font-mono text-zinc-500">{c.customerId}</div>
+                    </td>
+                    <td className="font-mono">{formatCurrency(c.currentBalance)}</td>
+                    <td>
+                      <CustomerRiskBadge level={c.predictedRiskLevel} probability={c.predictedChurnProb} />
+                    </td>
+                    <td className="font-mono">{c.transactionsPerMonth}</td>
+                    <td className="font-mono text-zinc-400">{c.unresolvedComplaints} open</td>
+                    <td className="text-right font-mono">
+                      <Link to={`/customers/${c.customerId}`} className="text-[11px] text-white hover:underline font-medium">
+                        Customer 360 &rarr;
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
+        </div>
+        <div className="border-t border-border bg-surface-subtle/60 px-4 py-3">
+          <WatchlistPaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalFiltered={totalFiltered}
+            shownCount={paginatedItems.length}
+            onPageChange={setPage}
+          />
         </div>
       </Card>
     </div>

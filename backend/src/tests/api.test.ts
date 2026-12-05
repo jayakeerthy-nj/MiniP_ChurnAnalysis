@@ -35,10 +35,21 @@ test("Backend PostgreSQL Integration Suite", async (t) => {
     assert.ok(overview.kpis.totalCustomers >= 1000);
     assert.ok(overview.kpis.totalBalance > 0);
     assert.strictEqual(overview.riskDistribution.length, 4);
+    assert.strictEqual(
+      overview.kpis.highRiskCount,
+      overview.kpis.highOnlyCount + overview.kpis.criticalRiskCount,
+      "analyticsService highRiskCount must match HIGH + CRITICAL contract"
+    );
+    assert.strictEqual(overview.monthlyTrend.length, 12);
 
     const nat = await hierarchicalAnalytics.getNationalAnalytics();
     assert.ok(nat.kpis.totalCustomers >= 1000);
     assert.strictEqual(nat.stateComparison.length, 5);
+    assert.strictEqual(nat.monthlyTrend.length, 12);
+    assert.strictEqual(
+      nat.kpis.highRiskCount,
+      nat.kpis.highOnlyCount + nat.kpis.criticalRiskCount
+    );
   });
 
   await t.test("ML Client Service returns structured risk predictions", async () => {

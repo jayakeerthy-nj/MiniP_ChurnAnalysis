@@ -2,6 +2,7 @@ import { query } from "../config/db.js";
 import { buildOrgWhere, customerFeaturesSelect } from "../db/mappers.js";
 import { organizationService } from "./organizationService.js";
 import { mlClientService } from "./mlClientService.js";
+import { getMonthlyTrendFromDb } from "./trendService.js";
 
 const RISK_COLORS: Record<string, string> = {
   LOW: "#10b981",
@@ -21,10 +22,7 @@ async function computeCoreScopeStats(
   const segParams: any[] = [];
   const segWhere = buildOrgWhere(orgFilter, "c", segParams, ["cf.cluster IS NOT NULL"]);
 
-  const txParams: any[] = [];
-  const txWhere = buildOrgWhere(orgFilter, "c", txParams);
-
-  const [coreRes, segBucketsRes, segmentsMetaRes, monthlyTxRes] = await Promise.all([
+  const [coreRes, segBucketsRes, segmentsMetaRes] = await Promise.all([
     query(
       `SELECT
          COUNT(c.customer_id)::int AS "totalCustomers",
@@ -59,19 +57,7 @@ async function computeCoreScopeStats(
        ORDER BY cf.cluster ASC`,
       segParams
     ),
-    query(`SELECT cluster_id AS "clusterId", label FROM segments`),
-    query(
-      `SELECT
-         EXTRACT(YEAR FROM t.date)::int AS year,
-         EXTRACT(MONTH FROM t.date)::int AS month,
-         COUNT(*)::int AS "transactionCount",
-         COALESCE(SUM(ABS(t.amount)), 0) AS "transactionVolume"
-       FROM transactions t
-       ${Object.keys(orgFilter).length > 0 ? `JOIN customers c ON c.customer_id = t.customer_id ${txWhere}` : ""}
-       GROUP BY 1, 2
-       ORDER BY 1, 2`,
-      txParams
-    )
+    query(`SELECT cluster_id AS "clusterId", label FROM segments`)
   ]);
 
   const row = coreRes.rows[0] || {
@@ -152,33 +138,12 @@ async function computeCoreScopeStats(
     };
   });
 
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const txByMonth: Record<string, { count: number; volume: number }> = {};
-  monthlyTxRes.rows.forEach((m) => {
-    const key = `${m.year}-${String(m.month).padStart(2, "0")}`;
-    txByMonth[key] = { count: m.transactionCount, volume: Math.round(m.transactionVolume) };
-  });
-
-  const seasonalOffsets = [-1.2, -0.7, 0.4, 0.9, 0.7, -0.2, -0.8, -0.4, 0.3, 0.8, 0.5, 0.0];
-  const now = new Date();
-  const monthlyTrend = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const txData = txByMonth[key] || {
-      count: Math.max(10, Math.round(totalCustomers * 0.15)),
-      volume: Math.round((row.totalBalance || 0) * 0.01)
-    };
-    const idx = (11 - i) % 12;
-    const monthlyChurnRate = Math.max(0.5, Math.round((churnRate + seasonalOffsets[idx]) * 10) / 10);
-    monthlyTrend.push({
-      month: monthNames[d.getMonth()],
-      activityVolume: txData.count,
-      transactionVolume: txData.volume,
-      churnRate: monthlyChurnRate,
-      criticalRiskCount
-    });
-  }
+  const monthlyTrend = await getMonthlyTrendFromDb(
+    orgFilter,
+    churnRate,
+    criticalRiskCount,
+    row.totalBalance || 0
+  );
 
   return {
     kpis: {
@@ -382,7 +347,7 @@ export const hierarchicalAnalytics = {
          JOIN customers c ON c.customer_id = cf.customer_id
          WHERE cf.branch_id = $1 AND cf.predicted_risk_level IN ('CRITICAL', 'HIGH')
          ORDER BY cf.predicted_churn_prob DESC, cf.current_balance DESC
-         LIMIT 15`,
+         LIMIT 50`,
         [branchId]
       )
     ]);

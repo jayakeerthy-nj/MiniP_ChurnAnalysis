@@ -157,10 +157,10 @@ export const ChurnTrend = ({ trendData = [] }) => {
         </div>
 
         <Link
-          to="/churn"
+          to="/risk"
           className="inline-flex items-center gap-1 font-medium text-foreground hover:text-white transition-colors"
         >
-          <span>View report</span>
+          <span>View risk matrix</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>

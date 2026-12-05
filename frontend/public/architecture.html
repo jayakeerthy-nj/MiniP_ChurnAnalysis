@@ -168,15 +168,15 @@
         <div class="pipeline-card animate-in delay-2">
           <div class="stage">Stage 02 — Feature Engineering</div>
           <h3>Feature Matrix Construction</h3>
-          <p>14 engineered features including engagement scores, balance velocity, credit utilization, digital adoption index, and complaint resolution rates feed the model pipeline.</p>
-          <div class="tech"><span>Pandas</span><span>StandardScaler</span><span>14 Features</span></div>
+          <p>39 total features (29 core banking metrics plus 10 derived interaction and velocity ratios) feed the inference and clustering pipeline.</p>
+          <div class="tech"><span>Pandas</span><span>StandardScaler</span><span>39 Features</span></div>
         </div>
 
         <div class="pipeline-card animate-in delay-3">
           <div class="stage">Stage 03 — Classification</div>
-          <h3>XGBoost Churn Classifier</h3>
-          <p>Gradient-boosted tree ensemble trained on 10,000 samples with stratified split. Isotonic calibration transforms raw scores into true probability estimates.</p>
-          <div class="tech"><span>XGBoost</span><span>RandomForest</span><span>LogisticRegression</span></div>
+          <h3>BankShield-Hybrid Stacking</h3>
+          <p>5-fold stratified ensemble (XGBoost + CatBoost + LightGBM) combined via a Logistic Regression meta-learner with Platt sigmoid calibration.</p>
+          <div class="tech"><span>XGBoost</span><span>CatBoost</span><span>LightGBM</span></div>
         </div>
 
         <div class="pipeline-card animate-in delay-4">
@@ -336,8 +336,8 @@
           <div class="metric-label">Train / Test Split</div>
         </div>
         <div class="metric-card animate-in delay-3">
-          <div class="value" style="color: var(--amber);">14</div>
-          <div class="metric-label">Engineered Features</div>
+          <div class="value" style="color: var(--amber);">39</div>
+          <div class="metric-label">Model Features (29+10)</div>
         </div>
         <div class="metric-card animate-in delay-4">
           <div class="value" style="color: var(--purple);">5</div>

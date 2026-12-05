@@ -15,7 +15,6 @@ import { Customers } from "./pages/Customers";
 import { CustomerDetail } from "./pages/CustomerDetail";
 import { Segments } from "./pages/Segments";
 import { Risk } from "./pages/Risk";
-import { ChurnAnalytics } from "./pages/ChurnAnalytics";
 import { Recommendations } from "./pages/Recommendations";
 import { Simulator } from "./pages/Simulator";
 import { Reports } from "./pages/Reports";
@@ -50,7 +49,7 @@ const DashboardLayout = () => {
 };
 
 // Protected Route Guard with strict Role-Based Access Control
-const ProtectedRoute = ({ allowedRoles }) => {
+export const ProtectedRoute = ({ allowedRoles }) => {
   const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
@@ -89,7 +88,6 @@ export const App = () => {
               <Route path="/customers" element={<Customers />} />
               <Route path="/customers/:id" element={<CustomerDetail />} />
               <Route path="/risk" element={<Risk />} />
-              <Route path="/churn" element={<ChurnAnalytics />} />
               <Route path="/recommendations" element={<Recommendations />} />
               <Route path="/reports" element={<Reports />} />
             </Route>
