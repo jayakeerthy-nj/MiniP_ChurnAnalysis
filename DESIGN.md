@@ -13,7 +13,8 @@
 ### Core Visual Principles
 - **Financial Precision Terminal:** High-density, clutter-free, executive interface inspired by modern financial workstations (Linear, Bloomberg Terminal, Vercel).
 - **High-Contrast Dark Canvas:** Dark canvas (`#09090b`), surface containers (`#131316`), and crisp foreground text (`#f4f4f5`) ensuring strict WCAG 2.1 AA compliance (minimum 4.5:1 text contrast).
-- **Semantic Micro-Telemetry & Chart Colors:** Functional indicators (risk badges, donut/bar/trend charts, deltas) use consistent semantic accents without rainbow noise or jarring hover fill boxes (`cursor={false}` on BarCharts).
+- **Semantic Micro-Telemetry & Chart Colors:** Functional indicators (risk badges, donut/bar/trend charts, deltas) use consistent semantic accents without rainbow noise, unclipped axis margins, readable dark-mode custom tooltips, and clean bar hover states (`cursor={false}` on BarCharts).
+- **Watchlist & Public Documentation Pages:** Watchlists (`HighRiskCustomers`, `Risk`, `BranchDashboard`) provide live search filtering and pagination (`WatchlistControls`); standalone public pages (`architecture.html`, `churn-analytics.html`) linked from `Landing.jsx` follow the same dark terminal palette (`Space Grotesk` + `JetBrains Mono`).
 
 ---
 
@@ -96,5 +97,5 @@ To preserve executive elegance and maintain institutional standards, all compone
 |---|---|---|---|---|
 | **Frontend** | React 18, Vite 8, Tailwind CSS | `5173` | `3001:3000` | Interactive analytical web application |
 | **Backend API** | Node.js, Express, TypeScript, `pg` | `5000` | `5001:5000` | Business logic, JWT auth, PostgreSQL queries |
-| **PostgreSQL** | PostgreSQL 16 (`postgres:16-alpine`) | `5433` | `5433:5432` | Relational banking hierarchy, features, audit logs |
+| **PostgreSQL** | PostgreSQL 16 (Local Docker / Aiven TLS) | `5433` (Docker) | `5433:5432` | Relational banking hierarchy, features, audit logs |
 | **ML Service** | Python 3.9+, FastAPI, XGBoost, SHAP | `8000` | `8001:8000` | Real-time churn inference, calibration, K-Means |

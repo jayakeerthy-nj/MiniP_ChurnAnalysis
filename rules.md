@@ -77,7 +77,7 @@ Respect the existing tech stack:
 - Joblib
 
 ### Database:
-- PostgreSQL 16
+- **PostgreSQL 16** (Local Docker or Managed Cloud e.g. Aiven with TLS)
 
 ### GenAI:
 - Google Gemini API (Backend-only)
@@ -195,6 +195,8 @@ Never commit `.env` or `.env.local` to version control.
 
 Gemini API keys must **NEVER** be exposed to the frontend. NEVER use `VITE_GEMINI_API_KEY`.
 Only keep environment variables that are actually used in code.
+Production (`NODE_ENV=production`) must fail fast if `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, or `ML_SERVICE_API_KEY` are unset.
+Remote SSL PostgreSQL connections (such as Aiven `?sslmode=require`) must be configured via `DATABASE_URL` and optional `DB_SSL_CA_PATH` without hardcoding credentials.
 
 ---
 
@@ -204,7 +206,7 @@ Standard ports across the system:
 - **Frontend:** `5173` (Vite dev) / `3001:3000` (Docker Nginx)
 - **Backend:** `5000` (local dev) / `5001:5000` (Docker)
 - **ML Service:** `8000` (local dev) / `8001:8000` (Docker)
-- **PostgreSQL:** `5433:5432` (Docker host port)
+- **PostgreSQL:** `5433:5432` (Local Docker host port) or Aiven managed TLS port via `DATABASE_URL`
 
 Do not randomly introduce other ports.
 Keep service URLs centralized (e.g. via `BACKEND_URL` / `ML_SERVICE_URL` / `DATABASE_URL`).
@@ -304,6 +306,7 @@ Authentication and Access Control:
 - Protected routes on both frontend and backend.
 - **Role-Based Access Control (RBAC)** enforced on the backend (`ADMIN`, `ANALYST`, `MANAGER`) and organizational scope (`NATIONAL`, `STATE`, `BRANCH`).
 - Backend MUST enforce RBAC permissions; never rely solely on hiding UI elements.
+- `DEMO_PROFILES` and offline mock-token fallbacks in `frontend/src/context/AuthContext.jsx` must remain strictly gated behind `import.meta.env.DEV`.
 - `ml-service` validates `X-API-Key` on inference and metrics endpoints.
 
 Security Logging:
@@ -412,6 +415,7 @@ Recommended verification steps:
 - Vite production build (`npm --prefix frontend run build` / `npm run build`)
 - Express backend startup & endpoint responses
 - Hierarchy & RBAC unit tests (`npm --prefix backend run test:unit`)
+- Frontend component, watchlist & RBAC guard tests (`npm run test:frontend`)
 - FastAPI ML service execution (`npm run test:ml`)
 - Live PostgreSQL database connection & queries (`npm run test:backend`)
 - End-to-end authentication flow & organizational scope isolation
