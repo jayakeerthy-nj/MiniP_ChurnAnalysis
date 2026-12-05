@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   ResponsiveContainer,
@@ -67,10 +67,10 @@ export const CriticalRiskTrend = ({ trendData = [] }) => {
               <Line
                 type="monotone"
                 dataKey="val"
-                stroke="#ffffff"
+                stroke="#ef4444"
                 strokeWidth={2}
                 dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "#131316", fill: "#ffffff" }}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "#131316", fill: "#f87171" }}
                 isAnimationActive={false}
               />
             </LineChart>

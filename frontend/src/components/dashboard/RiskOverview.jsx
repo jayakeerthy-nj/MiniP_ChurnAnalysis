@@ -7,11 +7,11 @@ import {
   Tooltip
 } from "recharts";
 
-const BNW_COLORS = {
-  LOW: "#ffffff",
-  MEDIUM: "#a1a1aa",
-  HIGH: "#71717a",
-  CRITICAL: "#3f3f46"
+const RISK_COLORS = {
+  LOW: "#10b981",
+  MEDIUM: "#f59e0b",
+  HIGH: "#f97316",
+  CRITICAL: "#ef4444"
 };
 
 export const RiskOverview = ({ riskDistribution = [], modelName = "BankShield-Hybrid" }) => {
@@ -28,7 +28,7 @@ export const RiskOverview = ({ riskDistribution = [], modelName = "BankShield-Hy
     name: `${d.level.charAt(0) + d.level.slice(1).toLowerCase()} Risk`,
     value: d.count || 0,
     percentage: d.percentage || 0,
-    color: BNW_COLORS[d.level] || "#71717a"
+    color: RISK_COLORS[d.level] || "#3b82f6"
   }));
 
   return (
@@ -42,7 +42,7 @@ export const RiskOverview = ({ riskDistribution = [], modelName = "BankShield-Hy
           {modelName} classification
         </p>
 
-        {/* BNW Donut Chart */}
+        {/* Semantic Risk Donut Chart */}
         <div className="h-[155px] w-full mt-3 flex items-center justify-center">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -70,8 +70,14 @@ export const RiskOverview = ({ riskDistribution = [], modelName = "BankShield-Hy
                   const item = payload[0].payload;
                   return (
                     <div className="rounded-[8px] bg-popover px-2.5 py-1.5 text-[11px] text-white shadow-xl ring-1 ring-border">
-                      <p className="font-medium">{item.name}</p>
-                      <p className="text-neutral-300 tabular-nums">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <p className="font-medium">{item.name}</p>
+                      </div>
+                      <p className="text-neutral-300 tabular-nums mt-0.5">
                         {item.value.toLocaleString()} accounts ({item.percentage}%)
                       </p>
                     </div>

@@ -28,8 +28,16 @@ const heatBg = (churnRate) => {
   return "border-emerald-500/30 bg-emerald-950/15 hover:bg-emerald-950/25";
 };
 
+const SEGMENT_BAR_COLORS = [
+  "bg-blue-500",
+  "bg-emerald-500",
+  "bg-amber-500",
+  "bg-purple-500",
+  "bg-rose-500"
+];
+
 export const NationalDashboard = () => {
-  const { selectedModelId, isCombinedMode, combinedModels } = useModel();
+  const { selectedModelId, isCombinedMode, combinedModels, activeModel } = useModel();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -150,6 +158,7 @@ export const NationalDashboard = () => {
                 <XAxis dataKey="stateName" stroke="#71717a" fontSize={11} tickLine={false} />
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} unit="%" />
                 <Tooltip
+                  cursor={false}
                   contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
                 />
                 <Bar dataKey="churnRate" name="Churn Rate (%)" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -166,10 +175,11 @@ export const NationalDashboard = () => {
                 <XAxis dataKey="stateName" stroke="#71717a" fontSize={11} tickLine={false} />
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={(v) => `₹${(v / 10000000).toFixed(1)}Cr`} />
                 <Tooltip
+                  cursor={false}
                   formatter={(val) => formatCurrency(val)}
                   contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
                 />
-                <Bar dataKey="revenueAtRisk" name="Revenue at Risk" fill="#e4e4e7" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenueAtRisk" name="Revenue at Risk" fill="#f59e0b" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -180,10 +190,13 @@ export const NationalDashboard = () => {
       <ChurnTrend trendData={monthlyTrend} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <RiskOverview riskDistribution={riskDistribution} modelName="BankShield-Hybrid" />
+        <RiskOverview
+          riskDistribution={riskDistribution}
+          modelName={activeModel?.shortName || activeModel?.name || "BankShield-Hybrid"}
+        />
         <Card title="National Customer Segments" subtitle="Distribution across K-Means behavioral cohorts">
           <div className="space-y-3 font-mono text-xs">
-            {segmentDistribution.map((seg) => (
+            {segmentDistribution.map((seg, idx) => (
               <div key={seg.clusterId} className="space-y-1">
                 <div className="flex justify-between">
                   <span className="text-zinc-200">{seg.clusterName}</span>
@@ -192,7 +205,10 @@ export const NationalDashboard = () => {
                   </span>
                 </div>
                 <div className="h-1.5 bg-[#09090b] rounded-full overflow-hidden">
-                  <div className="h-full bg-zinc-200 rounded-full" style={{ width: `${Math.min(100, seg.percentage * 2)}%` }} />
+                  <div
+                    className={`h-full rounded-full ${SEGMENT_BAR_COLORS[idx % SEGMENT_BAR_COLORS.length]}`}
+                    style={{ width: `${Math.min(100, seg.percentage * 2)}%` }}
+                  />
                 </div>
               </div>
             ))}

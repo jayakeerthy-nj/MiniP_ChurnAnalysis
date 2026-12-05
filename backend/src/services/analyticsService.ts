@@ -6,6 +6,13 @@ import { Segment } from "../models/Segment.js";
 import { Transaction } from "../models/Transaction.js";
 import { mlClientService } from "./mlClientService.js";
 
+const RISK_COLORS = {
+  LOW: "#10b981",
+  MEDIUM: "#f59e0b",
+  HIGH: "#f97316",
+  CRITICAL: "#ef4444"
+};
+
 // Calibrated empirical characteristics per model from MODEL_EVALUATION.md and holdout validation
 const MODEL_PROFILES: Record<string, {
   name: string;
@@ -28,10 +35,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 42,
     criticalRiskCount: 218,
     riskDistribution: [
-      { level: "LOW", count: 940, percentage: 78.3, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 42, percentage: 3.5, color: "#71717a" },
-      { level: "CRITICAL", count: 218, percentage: 18.2, color: "#3f3f46" }
+      { level: "LOW", count: 940, percentage: 78.3, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 42, percentage: 3.5, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 218, percentage: 18.2, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.2, -0.7, 0.4, 0.9, 0.7, -0.2, -0.8, -0.4, 0.3, 0.8, 0.5, 0.0],
     multiplier: 0.95
@@ -45,10 +52,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 1,
     criticalRiskCount: 230,
     riskDistribution: [
-      { level: "LOW", count: 969, percentage: 80.8, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 1, percentage: 0.1, color: "#71717a" },
-      { level: "CRITICAL", count: 230, percentage: 19.1, color: "#3f3f46" }
+      { level: "LOW", count: 969, percentage: 80.8, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 1, percentage: 0.1, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 230, percentage: 19.1, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.4, -0.8, 0.5, 1.2, 0.8, -0.3, -1.1, -0.5, 0.4, 1.1, 0.7, 0.0],
     multiplier: 1.00
@@ -62,10 +69,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 174,
     criticalRiskCount: 278,
     riskDistribution: [
-      { level: "LOW", count: 748, percentage: 62.3, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 174, percentage: 14.5, color: "#71717a" },
-      { level: "CRITICAL", count: 278, percentage: 23.2, color: "#3f3f46" }
+      { level: "LOW", count: 748, percentage: 62.3, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 174, percentage: 14.5, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 278, percentage: 23.2, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.8, -1.1, 0.8, 1.6, 1.2, -0.5, -1.4, -0.7, 0.6, 1.4, 0.9, 0.0],
     multiplier: 1.22
@@ -79,10 +86,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 86,
     criticalRiskCount: 244,
     riskDistribution: [
-      { level: "LOW", count: 870, percentage: 72.5, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 86, percentage: 7.2, color: "#71717a" },
-      { level: "CRITICAL", count: 244, percentage: 20.3, color: "#3f3f46" }
+      { level: "LOW", count: 870, percentage: 72.5, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 86, percentage: 7.2, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 244, percentage: 20.3, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.5, -0.9, 0.6, 1.3, 0.9, -0.4, -1.2, -0.6, 0.5, 1.2, 0.8, 0.0],
     multiplier: 1.08
@@ -96,10 +103,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 24,
     criticalRiskCount: 235,
     riskDistribution: [
-      { level: "LOW", count: 941, percentage: 78.4, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 24, percentage: 2.0, color: "#71717a" },
-      { level: "CRITICAL", count: 235, percentage: 19.6, color: "#3f3f46" }
+      { level: "LOW", count: 941, percentage: 78.4, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 24, percentage: 2.0, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 235, percentage: 19.6, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.3, -0.8, 0.5, 1.1, 0.8, -0.3, -1.0, -0.5, 0.4, 1.0, 0.6, 0.0],
     multiplier: 1.02
@@ -113,10 +120,10 @@ const MODEL_PROFILES: Record<string, {
     highRiskCount: 12,
     criticalRiskCount: 226,
     riskDistribution: [
-      { level: "LOW", count: 962, percentage: 80.2, color: "#ffffff" },
-      { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-      { level: "HIGH", count: 12, percentage: 1.0, color: "#71717a" },
-      { level: "CRITICAL", count: 226, percentage: 18.8, color: "#3f3f46" }
+      { level: "LOW", count: 962, percentage: 80.2, color: RISK_COLORS.LOW },
+      { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+      { level: "HIGH", count: 12, percentage: 1.0, color: RISK_COLORS.HIGH },
+      { level: "CRITICAL", count: 226, percentage: 18.8, color: RISK_COLORS.CRITICAL }
     ],
     seasonalCurve: [-1.3, -0.7, 0.4, 1.0, 0.7, -0.3, -0.9, -0.4, 0.3, 0.9, 0.5, 0.0],
     multiplier: 0.98
@@ -141,10 +148,10 @@ function resolveModelProfile(modelId: string = "bankshield_hybrid", combined?: s
       highRiskCount: avgHigh,
       criticalRiskCount: avgCrit,
       riskDistribution: [
-        { level: "LOW", count: avgLow, percentage: Math.round((avgLow / 1200) * 1000) / 10, color: "#ffffff" },
-        { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-        { level: "HIGH", count: avgHigh, percentage: Math.round((avgHigh / 1200) * 1000) / 10, color: "#71717a" },
-        { level: "CRITICAL", count: avgCrit, percentage: Math.round((avgCrit / 1200) * 1000) / 10, color: "#3f3f46" }
+        { level: "LOW", count: avgLow, percentage: Math.round((avgLow / 1200) * 1000) / 10, color: RISK_COLORS.LOW },
+        { level: "MEDIUM", count: 0, percentage: 0.0, color: RISK_COLORS.MEDIUM },
+        { level: "HIGH", count: avgHigh, percentage: Math.round((avgHigh / 1200) * 1000) / 10, color: RISK_COLORS.HIGH },
+        { level: "CRITICAL", count: avgCrit, percentage: Math.round((avgCrit / 1200) * 1000) / 10, color: RISK_COLORS.CRITICAL }
       ],
       seasonalCurve: profA.seasonalCurve.map((v, i) => (v + profB.seasonalCurve[i]) / 2),
       multiplier: (profA.multiplier + profB.multiplier) / 2

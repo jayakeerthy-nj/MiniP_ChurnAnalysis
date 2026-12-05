@@ -81,7 +81,7 @@ export const SegmentChart = ({ data = [], height = 240 }) => {
             axisLine={{ stroke: "#27272a" }}
             fontFamily="monospace"
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip cursor={false} content={<CustomTooltip />} />
           <Legend
             verticalAlign="bottom"
             height={30}

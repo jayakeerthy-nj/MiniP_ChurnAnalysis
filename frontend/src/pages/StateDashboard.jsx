@@ -25,7 +25,7 @@ import {
 export const StateDashboard = ({ stateIdProp }) => {
   const params = useParams();
   const stateId = stateIdProp || params.stateId;
-  const { selectedModelId, isCombinedMode, combinedModels } = useModel();
+  const { selectedModelId, isCombinedMode, combinedModels, activeModel } = useModel();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -109,6 +109,7 @@ export const StateDashboard = ({ stateIdProp }) => {
                 <XAxis dataKey="branchCode" stroke="#71717a" fontSize={11} tickLine={false} />
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} unit="%" />
                 <Tooltip
+                  cursor={false}
                   contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
                 />
                 <Bar dataKey="churnRate" name="Churn Rate (%)" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -125,10 +126,11 @@ export const StateDashboard = ({ stateIdProp }) => {
                 <XAxis dataKey="branchCode" stroke="#71717a" fontSize={11} tickLine={false} />
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={(v) => `₹${(v / 100000).toFixed(0)}L`} />
                 <Tooltip
+                  cursor={false}
                   formatter={(val) => formatCurrency(val)}
                   contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
                 />
-                <Bar dataKey="revenueAtRisk" name="Revenue at Risk" fill="#e4e4e7" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenueAtRisk" name="Revenue at Risk" fill="#f59e0b" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -138,7 +140,10 @@ export const StateDashboard = ({ stateIdProp }) => {
       <ChurnTrend trendData={monthlyTrend} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <RiskOverview riskDistribution={riskDistribution} modelName="BankShield-Hybrid" />
+        <RiskOverview
+          riskDistribution={riskDistribution}
+          modelName={activeModel?.shortName || activeModel?.name || "BankShield-Hybrid"}
+        />
         <Card title="Branch Retention Performance" subtitle="Top-performing branches by customer retention rate">
           <div className="space-y-2.5 font-mono text-xs">
             {[...branchComparison]

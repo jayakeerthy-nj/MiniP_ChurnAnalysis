@@ -18,12 +18,12 @@
   --accent-foreground: #f4f4f5;
   --ring: #3b82f6;
 
-  /* BNW Monochrome Chart Tokens with high-contrast floor */
-  --chart-1: #ffffff;
-  --chart-2: #e4e4e7;
-  --chart-3: #cbd5e1;
-  --chart-4: #94a3b8;
-  --chart-5: #64748b;
+  /* Semantic Chart Tokens */
+  --chart-1: #10b981;
+  --chart-2: #3b82f6;
+  --chart-3: #f59e0b;
+  --chart-4: #f97316;
+  --chart-5: #ef4444;
 
   --bg-app: #09090b;
   --bg-surface: #131316;

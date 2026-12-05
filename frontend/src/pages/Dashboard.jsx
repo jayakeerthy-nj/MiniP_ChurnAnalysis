@@ -30,10 +30,10 @@ const FALLBACK_DASHBOARD_DATA = {
     unresolvedComplaints: 148
   },
   riskDistribution: [
-    { level: "LOW", count: 940, percentage: 78.3, color: "#ffffff" },
-    { level: "MEDIUM", count: 0, percentage: 0.0, color: "#a1a1aa" },
-    { level: "HIGH", count: 42, percentage: 3.5, color: "#71717a" },
-    { level: "CRITICAL", count: 218, percentage: 18.2, color: "#3f3f46" }
+    { level: "LOW", count: 940, percentage: 78.3, color: "#10b981" },
+    { level: "MEDIUM", count: 0, percentage: 0.0, color: "#f59e0b" },
+    { level: "HIGH", count: 42, percentage: 3.5, color: "#f97316" },
+    { level: "CRITICAL", count: 218, percentage: 18.2, color: "#ef4444" }
   ],
   monthlyTrend: [
     { month: "Jan", churnRate: 17.2, criticalRisk: 210, totalRisk: 1200 },

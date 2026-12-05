@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ResponsiveContainer,
@@ -84,14 +84,14 @@ export const ChurnTrend = ({ trendData = [] }) => {
         </div>
       </div>
 
-      {/* Monochrome Line/Area Chart */}
+      {/* Attrition Trajectory Line/Area Chart */}
       <div className="h-[250px] w-full" aria-label="12-Month Attrition Trajectory">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={slicedData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
             <defs>
-              <linearGradient id="bnwAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity={0.10} />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity={0.00} />
+              <linearGradient id="churnAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.00} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="#222226" />
@@ -115,7 +115,7 @@ export const ChurnTrend = ({ trendData = [] }) => {
                 return (
                   <div className="rounded-[10px] bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-xl ring-1 ring-border">
                     <p className="text-[11px] text-muted-foreground mb-0.5">{label}</p>
-                    <p className="font-medium text-white tabular-nums">
+                    <p className="font-medium text-blue-400 tabular-nums">
                       {Number(payload[0]?.value).toFixed(1)}% churn rate
                     </p>
                   </div>
@@ -125,11 +125,11 @@ export const ChurnTrend = ({ trendData = [] }) => {
             <Area
               type="monotone"
               dataKey="churnRate"
-              stroke="#ffffff"
+              stroke="#3b82f6"
               strokeWidth={2}
-              fill="url(#bnwAreaGradient)"
+              fill="url(#churnAreaGradient)"
               dot={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "#131316", fill: "#ffffff" }}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: "#131316", fill: "#60a5fa" }}
               isAnimationActive={false}
             />
           </AreaChart>

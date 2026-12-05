@@ -471,6 +471,7 @@ export const ChurnAnalytics = () => {
                   fontFamily="monospace"
                 />
                 <Tooltip
+                  cursor={false}
                   content={({ active, payload, label }) => {
                     if (active && payload && payload.length) {
                       return (
@@ -515,6 +516,7 @@ export const ChurnAnalytics = () => {
                   fontFamily="monospace"
                 />
                 <Tooltip
+                  cursor={false}
                   content={({ active, payload, label }) => {
                     if (active && payload && payload.length) {
                       return (

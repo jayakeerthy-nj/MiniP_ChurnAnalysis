@@ -17,16 +17,25 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid
 } from "recharts";
 
+const PROB_BAND_COLORS = {
+  "0-20%": "#10b981",
+  "20-40%": "#06b6d4",
+  "40-60%": "#f59e0b",
+  "60-80%": "#f97316",
+  "80-100%": "#ef4444"
+};
+
 export const BranchDashboard = ({ branchIdProp }) => {
   const params = useParams();
   const branchId = branchIdProp || params.branchId;
-  const { selectedModelId, isCombinedMode, combinedModels } = useModel();
+  const { selectedModelId, isCombinedMode, combinedModels, activeModel } = useModel();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -102,7 +111,10 @@ export const BranchDashboard = ({ branchIdProp }) => {
       <HierarchyMetricsGrid items={kpiItems} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <RiskOverview riskDistribution={riskDistribution} modelName="BankShield-Hybrid" />
+        <RiskOverview
+          riskDistribution={riskDistribution}
+          modelName={activeModel?.shortName || activeModel?.name || "BankShield-Hybrid"}
+        />
         <Card title="Churn Probability Distribution" subtitle="Customer count across predicted probability bands">
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -111,9 +123,14 @@ export const BranchDashboard = ({ branchIdProp }) => {
                 <XAxis dataKey="range" stroke="#71717a" fontSize={11} tickLine={false} />
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} />
                 <Tooltip
+                  cursor={false}
                   contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
                 />
-                <Bar dataKey="count" name="Customers" fill="#e4e4e7" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Customers" radius={[4, 4, 0, 0]}>
+                  {probabilityDistribution.map((entry, idx) => (
+                    <Cell key={`prob-${idx}`} fill={PROB_BAND_COLORS[entry.range] || "#3b82f6"} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
