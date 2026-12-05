@@ -56,7 +56,7 @@ export const HighRiskCustomers = ({ watchlist = [] }) => {
       <div className="overflow-x-auto -mx-5 px-5">
         <table className="w-full border-collapse text-left text-[12.5px]">
           <thead>
-            <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b border-border text-xs font-medium text-muted-foreground">
               <th className="pb-2.5 font-medium">Customer</th>
               <th className="pb-2.5 font-medium">Account ID</th>
               <th className="pb-2.5 font-medium">Current Balance</th>

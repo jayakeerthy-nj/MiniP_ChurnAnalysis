@@ -291,7 +291,7 @@ export const Landing = () => {
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 <span className="font-mono text-zinc-300">BankShield-Hybrid</span>
               </div>
-              <span className="font-mono text-[11px] text-zinc-500">
+              <span className="font-mono text-[11px] text-zinc-400">
                 5-Fold Calibrated Stacking
               </span>
             </div>
@@ -314,7 +314,7 @@ export const Landing = () => {
                   <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
                     ₹15.7 Cr
                   </div>
-                  <div className="text-[11px] font-mono text-zinc-500 mt-1">
+                  <div className="text-[11px] font-mono text-zinc-400 mt-1">
                     1,200 active accounts
                   </div>
                 </div>
@@ -332,7 +332,7 @@ export const Landing = () => {
                   <div className="text-2xl font-medium font-mono tabular-nums text-white mt-1">
                     0.9980
                   </div>
-                  <div className="text-[11px] font-mono text-zinc-500 mt-1">
+                  <div className="text-[11px] font-mono text-zinc-400 mt-1">
                     Brier score 0.0121
                   </div>
                 </div>
@@ -343,7 +343,7 @@ export const Landing = () => {
                 <div className="lg:col-span-7 bg-[#18181c] border border-[#222226] rounded-xl p-4 space-y-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-zinc-200 font-medium">SHAP driver attribution</span>
-                    <span className="font-mono text-zinc-500 text-[11px]">Pearson / Log-odds</span>
+                    <span className="font-mono text-zinc-400 text-[11px]">Pearson / Log-odds</span>
                   </div>
                   <div className="space-y-2.5">
                     {shapPreviewDrivers.map((d) => {
@@ -509,7 +509,7 @@ export const Landing = () => {
       </section>
 
       {/* 6. FOOTER */}
-      <footer className="border-t border-[#18181c] py-8 px-6 text-xs text-zinc-500">
+      <footer className="border-t border-[#18181c] py-8 px-6 text-xs text-zinc-400">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <CmdLogo size="sm" showSubtitle={false} />

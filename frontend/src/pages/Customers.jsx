@@ -199,7 +199,7 @@ export const Customers = () => {
               type="button"
               onClick={() => handleRiskFilter(r)}
               aria-pressed={risk === r}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-all focus:outline-none focus:ring-1 focus:ring-primary ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors focus:outline-none focus:ring-1 focus:ring-primary ${
                 risk === r
                   ? "bg-primary text-white border-primary shadow-sm"
                   : "bg-surface-subtle text-zinc-300 hover:text-white border-border"
@@ -213,7 +213,7 @@ export const Customers = () => {
             value={stateId}
             onChange={(e) => handleStateFilter(e.target.value)}
             aria-label="Filter by state"
-            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1.5 text-[11px] text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="ALL">ALL STATES</option>
             {states.map((s) => (
@@ -225,7 +225,7 @@ export const Customers = () => {
             value={branchId}
             onChange={(e) => handleBranchFilter(e.target.value)}
             aria-label="Filter by branch"
-            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1.5 text-[11px] text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="ALL">ALL BRANCHES</option>
             {branchOptions.map((b) => (
@@ -237,7 +237,7 @@ export const Customers = () => {
             value={city}
             onChange={(e) => handleCityFilter(e.target.value)}
             aria-label="Filter by city"
-            className="bg-surface-subtle border border-border rounded-md px-2 py-1 text-[11px] text-zinc-300 focus:outline-none focus:border-primary"
+            className="bg-surface-subtle border border-border rounded-md px-2 py-1.5 text-[11px] text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="ALL">ALL CITIES</option>
             {cityOptions.map((c) => (

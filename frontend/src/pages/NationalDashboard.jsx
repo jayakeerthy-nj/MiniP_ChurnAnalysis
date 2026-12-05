@@ -245,7 +245,7 @@ export const NationalDashboard = () => {
                 <tr key={b.branchId}>
                   <td>
                     <div className="font-medium text-white">{b.branchName}</div>
-                    <div className="text-[11px] font-mono text-zinc-500">{b.branchId}</div>
+                    <div className="text-[11px] font-mono text-zinc-400">{b.branchId}</div>
                   </td>
                   <td className="text-zinc-300">{b.stateName}</td>
                   <td className="text-zinc-400">{b.city}</td>

@@ -38,7 +38,7 @@ const Card = React.forwardRef(
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 {title && (
-                  <h3 className="text-xs font-bold text-neutral-100 uppercase tracking-wider font-mono">
+                  <h3 className="text-sm font-medium text-neutral-100">
                     {title}
                   </h3>
                 )}

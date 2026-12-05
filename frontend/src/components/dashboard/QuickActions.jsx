@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -56,7 +56,7 @@ export const QuickActions = () => {
             <Link
               key={i}
               to={act.href}
-              className="flex items-center justify-between p-2.5 rounded-[12px] bg-muted/40 hover:bg-muted/80 ring-1 ring-border/50 hover:ring-border transition-all group"
+              className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-muted/80 ring-1 ring-border/50 hover:ring-border transition-colors group"
             >
               <div className="flex items-center gap-3">
                 <div className="h-9 w-9 rounded-[8px] bg-card ring-1 ring-border flex items-center justify-center shrink-0">

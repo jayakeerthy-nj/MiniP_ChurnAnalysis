@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ModelProvider } from "./context/ModelContext";
@@ -7,22 +7,22 @@ import { Header } from "./components/layout/Header";
 import { Loading } from "./components/ui/Loading";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 
-// Pages
-import { Landing } from "./pages/Landing";
-import { Login } from "./pages/Login";
-import { Dashboard } from "./pages/Dashboard";
-import { Customers } from "./pages/Customers";
-import { CustomerDetail } from "./pages/CustomerDetail";
-import { Segments } from "./pages/Segments";
-import { Risk } from "./pages/Risk";
-import { Recommendations } from "./pages/Recommendations";
-import { Simulator } from "./pages/Simulator";
-import { Reports } from "./pages/Reports";
-import { Admin } from "./pages/Admin";
-import { StatesDirectory } from "./pages/StatesDirectory";
-import { StateDashboard } from "./pages/StateDashboard";
-import { BranchesDirectory } from "./pages/BranchesDirectory";
-import { BranchDashboard } from "./pages/BranchDashboard";
+// Lazy-loaded route pages for code splitting
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/Login"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Customers = lazy(() => import("./pages/Customers"));
+const CustomerDetail = lazy(() => import("./pages/CustomerDetail"));
+const Segments = lazy(() => import("./pages/Segments"));
+const Risk = lazy(() => import("./pages/Risk"));
+const Recommendations = lazy(() => import("./pages/Recommendations"));
+const Simulator = lazy(() => import("./pages/Simulator"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Admin = lazy(() => import("./pages/Admin"));
+const StatesDirectory = lazy(() => import("./pages/StatesDirectory"));
+const StateDashboard = lazy(() => import("./pages/StateDashboard"));
+const BranchesDirectory = lazy(() => import("./pages/BranchesDirectory"));
+const BranchDashboard = lazy(() => import("./pages/BranchDashboard"));
 
 // Layout Wrapper with sliding taskbar state
 const DashboardLayout = () => {
@@ -73,7 +73,8 @@ export const App = () => {
     <AuthProvider>
       <ModelProvider>
         <BrowserRouter>
-          <Routes>
+          <Suspense fallback={<Loading message="Loading workspace..." fullPage />}>
+            <Routes>
             {/* Public Landing & Login Pages */}
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
@@ -105,7 +106,8 @@ export const App = () => {
 
             {/* Catch-all redirect to Landing Page */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </ModelProvider>
     </AuthProvider>

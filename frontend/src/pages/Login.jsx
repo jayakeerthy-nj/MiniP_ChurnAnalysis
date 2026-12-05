@@ -80,9 +80,9 @@ export const Login = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-email"
-                className="text-[11px] font-medium text-neutral-400 uppercase tracking-wider block"
+                className="text-xs font-medium text-neutral-300 block"
               >
-                Institutional Email
+                Institutional email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -93,7 +93,7 @@ export const Login = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="analyst@bank.com"
                   autoComplete="email"
-                  className="w-full bg-neutral-900/90 border border-neutral-800 rounded-lg pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 font-grotesk transition-colors"
+                  className="w-full bg-neutral-900/90 border border-neutral-800 rounded-lg pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/50 font-grotesk transition-colors"
                   required
                 />
               </div>
@@ -102,7 +102,7 @@ export const Login = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
-                className="text-[11px] font-medium text-neutral-400 uppercase tracking-wider block"
+                className="text-xs font-medium text-neutral-300 block"
               >
                 Password
               </label>
@@ -115,7 +115,7 @@ export const Login = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full bg-neutral-900/90 border border-neutral-800 rounded-lg pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 font-grotesk transition-colors"
+                  className="w-full bg-neutral-900/90 border border-neutral-800 rounded-lg pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/50 font-grotesk transition-colors"
                   required
                 />
               </div>
@@ -124,7 +124,7 @@ export const Login = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full bg-white text-black hover:bg-neutral-200 font-semibold text-xs py-3 px-4 rounded-lg shadow-lg hover:shadow-xl transition-all duration-150 uppercase tracking-wider flex items-center justify-center gap-2 mt-2 disabled:opacity-50 cursor-pointer"
+              className="w-full bg-white text-black hover:bg-neutral-200 font-medium text-xs py-3 px-4 rounded-lg transition-colors duration-150 flex items-center justify-center gap-2 mt-2 disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (
                 <span className="inline-block w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -140,9 +140,9 @@ export const Login = () => {
           {/* Quick Demo Access (Dev only) */}
           {demoEntries.length > 0 && (
             <div className="pt-4 border-t border-neutral-800/80 space-y-2">
-              <div className="text-[10.5px] font-medium text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Demo Security Roles</span>
-                <span className="text-primary font-normal text-[10px]">One-Click Access</span>
+              <div className="text-xs font-medium text-neutral-400 flex items-center justify-between">
+                <span>Demo security roles</span>
+                <span className="text-zinc-400 font-normal text-[11px]">One-click access</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {demoEntries.map((key) => {
@@ -153,7 +153,7 @@ export const Login = () => {
                       type="button"
                       onClick={() => handleQuickDemo(key)}
                       disabled={submitting}
-                      className="p-2 text-left bg-neutral-900 hover:bg-neutral-800/80 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-all group cursor-pointer"
+                      className="p-2 text-left bg-neutral-900 hover:bg-neutral-800/80 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-colors group cursor-pointer"
                     >
                       <div className="text-[10px] font-semibold text-primary">
                         {p.hierarchyLevel}
@@ -173,7 +173,7 @@ export const Login = () => {
         <div className="text-center">
           <Link
             to="/"
-            className="text-xs text-neutral-500 hover:text-white transition-colors inline-flex items-center gap-1.5"
+            className="text-xs text-zinc-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
           >
             <span>&larr;</span>
             <span>Back to overview</span>
@@ -181,9 +181,9 @@ export const Login = () => {
         </div>
 
         {/* Security Notice Footer */}
-        <div className="text-center text-[10.5px] text-neutral-600 font-light space-y-1">
+        <div className="text-center text-[11px] text-zinc-400 font-light space-y-1">
           <div className="flex items-center justify-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-neutral-500" />
+            <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
             <span>Authorized Access Only &bull; 256-Bit Encrypted Session</span>
           </div>
           <div>cmd. - Churn Modeling &amp; Decision Engine v1.0.0</div>

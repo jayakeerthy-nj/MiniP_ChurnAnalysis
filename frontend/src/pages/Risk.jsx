@@ -65,7 +65,7 @@ const getInitials = (name = "") =>
 const SummaryTile = ({ icon: Icon, label, value, detail, valueClassName = "text-foreground" }) => (
   <div className="flex items-start justify-between gap-3 p-4">
     <div className="min-w-0">
-      <div className="text-[10px] font-mono uppercase tracking-wider text-muted">{label}</div>
+      <div className="text-xs text-muted">{label}</div>
       <div className={`mt-1.5 text-xl font-semibold tracking-tight tabular-nums ${valueClassName}`}>
         {value}
       </div>
@@ -140,7 +140,7 @@ const RiskDimensionCard = ({
       )}
     </div>
 
-    <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3 text-[10px] font-mono uppercase tracking-wider text-muted">
+    <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted">
       <span className="inline-flex items-center gap-1.5">
         <span className="inline-block h-3 w-px bg-zinc-300/70" aria-hidden="true" />
         Portfolio avg {formatPercent(benchmark)}

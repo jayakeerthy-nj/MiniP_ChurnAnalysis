@@ -74,20 +74,22 @@ export const BranchesDirectory = () => {
 
       <div className="bg-surface border border-border rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search branches by name, ID, city, or manager"
             placeholder="Search branch name, ID, city, or manager..."
-            className="w-full bg-surface-subtle border border-border rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-primary font-mono"
+            className="w-full bg-surface-subtle border border-border rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
           />
         </div>
         {hierarchyLevel === "NATIONAL" && (
           <select
             value={stateFilter}
             onChange={(e) => setStateFilter(e.target.value)}
-            className="bg-surface-subtle border border-border rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-primary"
+            aria-label="Filter branches by state"
+            className="bg-surface-subtle border border-border rounded-lg px-3 py-2 text-xs text-white font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="ALL">All States</option>
             {stateOptions.map(([id, name]) => (
@@ -128,7 +130,7 @@ export const BranchesDirectory = () => {
                   <tr key={b.branchId}>
                     <td>
                       <div className="font-medium text-white">{b.branchName}</div>
-                      <div className="text-[11px] font-mono text-zinc-500">{b.branchId} &bull; {b.branchCode}</div>
+                      <div className="text-[11px] font-mono text-zinc-400">{b.branchId} &bull; {b.branchCode}</div>
                     </td>
                     <td className="text-zinc-300">{b.stateName}</td>
                     <td className="text-zinc-400">{b.city}</td>

@@ -71,23 +71,23 @@ export const StatesDirectory = () => {
               <div className="space-y-3 font-mono text-xs">
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
                   <div>
-                    <div className="text-[10px] text-zinc-500 uppercase">Customers</div>
+                    <div className="text-[11px] text-zinc-400">Customers</div>
                     <div className="text-sm font-bold text-white">{formatNumber(m.totalCustomers)}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500 uppercase">Churn Rate</div>
+                    <div className="text-[11px] text-zinc-400">Churn Rate</div>
                     <div className={`text-sm font-bold ${m.churnRate >= 20 ? "text-red-400" : "text-emerald-400"}`}>
                       {m.churnRate}%
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500 uppercase">High/Critical</div>
+                    <div className="text-[11px] text-zinc-400">High/Critical</div>
                     <div className="text-sm text-zinc-200">
                       {formatNumber((m.highRiskCount || 0) + (m.criticalRiskCount || 0))}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500 uppercase">Revenue at Risk</div>
+                    <div className="text-[11px] text-zinc-400">Revenue at Risk</div>
                     <div className="text-sm text-zinc-200">{formatCurrency(m.revenueAtRisk)}</div>
                   </div>
                 </div>

@@ -93,7 +93,7 @@ export const Simulator = () => {
                   value={customerId}
                   onChange={(e) => setCustomerId(e.target.value)}
                   placeholder="e.g. CUST-1004"
-                  className="w-full bg-surface-subtle border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary font-mono"
+                  className="w-full bg-surface-subtle border border-border rounded-lg px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
                 />
               </div>
 
@@ -201,7 +201,7 @@ export const Simulator = () => {
                 onClick={runSimulation}
                 loading={loading}
                 icon={Sliders}
-                className="w-full mt-3 font-mono uppercase tracking-wider text-xs"
+                className="w-full mt-3 text-xs font-medium"
               >
                 Run What-If Analysis
               </Button>
@@ -229,10 +229,10 @@ export const Simulator = () => {
             )}
 
             {!result ? (
-              <div className="py-16 text-center text-muted font-mono text-xs space-y-2">
-                <Sliders className="w-8 h-8 mx-auto text-muted-dark opacity-50" />
-                <div>Adjust simulation parameters and click Execute.</div>
-                <div className="text-[11px] text-muted-dark">
+              <div className="py-16 text-center text-zinc-400 font-mono text-xs space-y-2">
+                <Sliders className="w-8 h-8 mx-auto text-zinc-400 opacity-70" />
+                <div>Adjust simulation parameters and click Run What-If Analysis.</div>
+                <div className="text-[11px] text-zinc-400">
                   Predictions are calculated in real-time by the Python ML service.
                 </div>
               </div>

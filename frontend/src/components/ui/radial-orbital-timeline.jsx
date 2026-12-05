@@ -160,21 +160,14 @@ export default function RadialOrbitalTimeline({
             transform: `translate(${centerOffset.x}px, ${centerOffset.y}px)`,
           }}
         >
-          {/* Central Glowing Core */}
-          <div className={`absolute w-20 h-20 rounded-full bg-gradient-to-br from-indigo-500/80 via-blue-500/70 to-teal-400/80 animate-pulse flex items-center justify-center z-10 ${
-            isHeroBackground ? "opacity-40 blur-[1px] shadow-[0_0_80px_rgba(59,130,246,0.5)]" : "shadow-[0_0_50px_rgba(59,130,246,0.6)]"
-          }`}>
-            <div className="absolute w-28 h-28 rounded-full border border-blue-400/20 animate-ping opacity-60"></div>
-            <div
-              className="absolute w-36 h-36 rounded-full border border-indigo-400/15 animate-ping opacity-40"
-              style={{ animationDelay: "0.6s" }}
-            ></div>
-            <div className="w-10 h-10 rounded-full bg-white/80 backdrop-blur-md shadow-inner"></div>
+          {/* Central Architectural Core */}
+          <div className="absolute w-16 h-16 rounded-full bg-[#18181c] border border-[#2a2a30] flex items-center justify-center z-10">
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
           </div>
 
           {/* Orbital Track Rings */}
           <div
-            className={`absolute rounded-full border border-white/15 border-dashed ${
+            className={`absolute rounded-full border border-white/10 border-dashed ${
               isHeroBackground ? "w-[480px] h-[380px] opacity-40" : "w-[370px] h-[370px]"
             }`}
           ></div>
@@ -188,7 +181,6 @@ export default function RadialOrbitalTimeline({
             const position = calculateNodePosition(index, timelineData.length);
             const isExpanded = !!expandedItems[item.id];
             const isRelated = isRelatedToActive(item.id);
-            const isPulsing = !!pulseEffect[item.id];
             const Icon = item.icon;
 
             const nodeStyle = {
@@ -203,65 +195,48 @@ export default function RadialOrbitalTimeline({
                 ref={(el) => {
                   nodeRefs.current[item.id] = el;
                 }}
-                className={`absolute transition-all duration-700 cursor-pointer ${
+                className={`absolute transition-[transform,opacity] duration-500 ${
                   isHeroBackground ? "pointer-events-auto" : ""
                 }`}
                 style={nodeStyle}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleItem(item.id);
-                }}
               >
-                {/* Energy Pulse Ring */}
-                <div
-                  className={`absolute rounded-full -inset-1 ${
-                    isPulsing ? "animate-pulse duration-1000" : ""
-                  }`}
-                  style={{
-                    background: `radial-gradient(circle, rgba(59,130,246,0.4) 0%, rgba(255,255,255,0) 70%)`,
-                    width: `${item.energy * 0.5 + 40}px`,
-                    height: `${item.energy * 0.5 + 40}px`,
-                    left: `-${(item.energy * 0.5 + 40 - 40) / 2}px`,
-                    top: `-${(item.energy * 0.5 + 40 - 40) / 2}px`,
-                  }}
-                ></div>
-
                 {/* Node Icon Circle */}
-                <div
+                <button
+                  type="button"
+                  aria-label={`${item.title}: ${item.category}`}
+                  aria-expanded={isExpanded}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleItem(item.id);
+                  }}
                   className={`
-                  w-10 h-10 rounded-full flex items-center justify-center
+                  w-10 h-10 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
                   ${
                     isExpanded
-                      ? "bg-white text-black scale-150 shadow-xl shadow-white/30"
+                      ? "bg-white text-black scale-125"
                       : isRelated
-                      ? "bg-white/80 text-black animate-pulse"
-                      : isHeroBackground
-                      ? "bg-black/80 text-white/90 backdrop-blur-md hover:border-white hover:text-white"
-                      : "bg-black text-white hover:border-white/80"
+                      ? "bg-zinc-200 text-black"
+                      : "bg-[#121216] text-white hover:border-white/70"
                   }
-                  border-2 
+                  border 
                   ${
-                    isExpanded
+                    isExpanded || isRelated
                       ? "border-white"
-                      : isRelated
-                      ? "border-white"
-                      : isHeroBackground
-                      ? "border-white/30 hover:border-white/80 shadow-md shadow-blue-500/20"
-                      : "border-white/40"
+                      : "border-[#2a2a30]"
                   }
-                  transition-all duration-300 transform
+                  transition-colors duration-200
                 `}
                 >
-                  <Icon size={16} />
-                </div>
+                  <Icon size={16} strokeWidth={1.5} />
+                </button>
 
                 {/* Node Title Label */}
                 <div
                   className={`
                   absolute top-12 left-1/2 -translate-x-1/2 whitespace-nowrap
-                  text-[11px] font-medium tracking-wider font-grotesk
-                  transition-all duration-300
-                  ${isExpanded ? "text-white scale-110 font-bold" : isHeroBackground ? "text-neutral-400 hover:text-white" : "text-white/70 hover:text-white"}
+                  text-xs font-medium font-grotesk
+                  transition-colors duration-200
+                  ${isExpanded ? "text-white font-semibold" : "text-zinc-400 hover:text-white"}
                 `}
                 >
                   {item.title}
@@ -269,7 +244,7 @@ export default function RadialOrbitalTimeline({
 
                 {/* Detail Popover Card */}
                 {isExpanded && (
-                  <Card className="absolute top-20 left-1/2 -translate-x-1/2 w-72 bg-black/95 backdrop-blur-xl border-white/30 shadow-2xl shadow-blue-500/20 overflow-visible z-[250] text-left pointer-events-auto">
+                  <Card className="absolute top-20 left-1/2 -translate-x-1/2 w-72 bg-[#121216]/95 backdrop-blur-xl border-[#2a2a30] shadow-2xl overflow-visible z-[250] text-left pointer-events-auto">
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-px h-3 bg-white/60"></div>
                     <CardHeader className="pb-2 pt-4 px-4">
                       <div className="flex justify-between items-center">
@@ -305,7 +280,7 @@ export default function RadialOrbitalTimeline({
                         </div>
                         <div className="w-full h-1.5 bg-neutral-800 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-teal-400 rounded-full transition-all duration-500"
+                            className="h-full bg-emerald-500/80 rounded-full transition-colors duration-300"
                             style={{ width: `${item.energy}%` }}
                           ></div>
                         </div>
@@ -315,8 +290,8 @@ export default function RadialOrbitalTimeline({
                         <div className="mt-3.5 pt-3 border-t border-neutral-800">
                           <div className="flex items-center mb-2">
                             <LinkIcon size={12} className="text-neutral-400 mr-1.5" />
-                            <h4 className="text-[10px] uppercase tracking-wider font-semibold text-neutral-400">
-                              Connected Pipeline Stages
+                            <h4 className="text-[11px] font-medium text-neutral-400">
+                              Connected pipeline stages
                             </h4>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -329,7 +304,7 @@ export default function RadialOrbitalTimeline({
                                   key={relatedId}
                                   variant="outline"
                                   size="sm"
-                                  className="flex items-center h-6 px-2.5 py-0 text-[11px] rounded border-neutral-700 bg-neutral-900/80 hover:bg-neutral-800 text-neutral-200 hover:text-white transition-all font-grotesk"
+                                  className="flex items-center h-6 px-2.5 py-0 text-[11px] rounded border-neutral-700 bg-neutral-900/80 hover:bg-neutral-800 text-neutral-200 hover:text-white transition-colors font-grotesk"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     toggleItem(relatedId);

@@ -33,7 +33,11 @@ app.use(
         callback(null, true);
         return;
       }
-      if (allowedOrigins.has(origin.replace(/\/$/, ""))) {
+      const normalizedOrigin = origin.replace(/\/$/, "");
+      if (
+        allowedOrigins.has(normalizedOrigin) ||
+        (isDev && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalizedOrigin))
+      ) {
         callback(null, true);
         return;
       }

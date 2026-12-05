@@ -10,7 +10,7 @@ export const CustomerCard = ({ customer }) => {
 
   return (
     <Card
-      className="hover:border-primary/50 transition-all cursor-pointer group"
+      className="hover:border-zinc-600 transition-colors cursor-pointer group"
       bodyClassName="p-4"
     >
       <Link to={`/customers/${customer.customerId}`} className="block">

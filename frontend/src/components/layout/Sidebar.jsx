@@ -73,9 +73,9 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
 
       <aside
         className={clsx(
-          "bg-surface border-r border-border flex flex-col h-screen select-none shrink-0 transition-all duration-300 ease-in-out z-40",
+          "bg-surface border-r border-border flex flex-col h-screen select-none shrink-0 transition-[width] duration-200 ease-out z-40",
           collapsed
-            ? "hidden md:flex md:w-[68px]"
+            ? "hidden md:flex md:w-16"
             : "fixed md:relative inset-y-0 left-0 w-64 shadow-2xl md:shadow-none"
         )}
       >
@@ -119,9 +119,9 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
       {/* Primary Navigation - Filtered by Active Role */}
       <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
         {!collapsed && (
-          <div className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider px-3 pb-2 font-mono flex items-center justify-between">
-            <span>Analytics Platform</span>
-            <span className="text-[9px] text-zinc-400 bg-zinc-800/80 px-1.5 py-0.5 rounded border border-zinc-700">
+          <div className="text-xs font-medium text-zinc-400 px-3 pb-2 flex items-center justify-between">
+            <span>Platform</span>
+            <span className="text-[10px] font-mono text-zinc-400 bg-zinc-800/80 px-1.5 py-0.5 rounded border border-zinc-700">
               {currentRole}
             </span>
           </div>
@@ -137,7 +137,7 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 clsx(
-                  "flex items-center rounded-lg text-[13px] font-medium transition-all group",
+                  "flex items-center rounded-lg text-[13px] font-medium transition-colors group",
                   collapsed
                     ? "w-10 h-10 mx-auto justify-center"
                     : "gap-3 px-3 py-2",
@@ -169,7 +169,7 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
         {currentRole === "ADMIN" && (
           <div className={clsx("mt-3 pt-3 border-t border-border/80", collapsed && "border-t border-border")}>
             {!collapsed && (
-              <div className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider px-3 pb-2 font-mono">
+              <div className="text-xs font-medium text-zinc-400 px-3 pb-2">
                 Administration
               </div>
             )}
@@ -180,7 +180,7 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
               title={collapsed ? "Admin Portal" : undefined}
               className={({ isActive }) =>
                 clsx(
-                  "flex items-center rounded-lg text-[13px] font-medium transition-all group",
+                  "flex items-center rounded-lg text-[13px] font-medium transition-colors group",
                   collapsed
                     ? "w-10 h-10 mx-auto justify-center"
                     : "gap-3 px-3 py-2",
@@ -233,7 +233,7 @@ export const Sidebar = ({ collapsed, setCollapsed }) => {
                     navigate("/dashboard");
                   }}
                   className={clsx(
-                    "py-1 px-1 text-[10px] font-mono rounded font-semibold border text-center transition-all",
+                    "py-1 px-1 text-[10px] font-mono rounded font-medium border text-center transition-colors",
                     opt.active
                       ? "bg-white text-black border-white shadow-sm"
                       : "bg-surface-subtle text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700"

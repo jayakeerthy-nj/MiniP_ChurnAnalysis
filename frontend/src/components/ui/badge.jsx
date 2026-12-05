@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center font-mono font-semibold uppercase tracking-wider transition-colors select-none border rounded-md",
+  "inline-flex items-center font-mono font-medium transition-colors select-none border rounded-md",
   {
     variants: {
       variant: {
@@ -44,8 +44,8 @@ const indicatorDotStyles = {
   primary: "bg-blue-400",
   secondary: "bg-zinc-400",
   neutral: "bg-zinc-400",
-  destructive: "bg-red-400 animate-pulse",
-  critical: "bg-red-400 animate-pulse",
+  destructive: "bg-red-400",
+  critical: "bg-red-400",
   warning: "bg-amber-400",
   safe: "bg-emerald-400",
   outline: "bg-zinc-400",

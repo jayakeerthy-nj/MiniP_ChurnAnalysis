@@ -141,7 +141,7 @@ export const Admin = () => {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg transition-all font-medium text-xs shrink-0 select-none ${
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg transition-colors font-medium text-xs shrink-0 select-none ${
                 activeTab === tab.key
                   ? "bg-white text-black font-semibold shadow-sm ring-1 ring-white"
                   : "bg-surface-subtle text-neutral-300 hover:text-white hover:bg-surface-hover border border-border"
@@ -272,7 +272,7 @@ export const Admin = () => {
                         onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
                         required
                         autoComplete="name"
-                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         placeholder="e.g. Rahul Sen"
                       />
                     </div>
@@ -285,7 +285,7 @@ export const Admin = () => {
                         onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
                         required
                         autoComplete="email"
-                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         placeholder="user@bank.com"
                       />
                     </div>
@@ -298,7 +298,7 @@ export const Admin = () => {
                         onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                         required
                         autoComplete="new-password"
-                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         placeholder="••••••••"
                       />
                     </div>
@@ -308,7 +308,7 @@ export const Admin = () => {
                         id="new-user-role"
                         value={newUser.role}
                         onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <option value="ANALYST">ANALYST</option>
                         <option value="MANAGER">MANAGER</option>
@@ -321,7 +321,7 @@ export const Admin = () => {
                         id="new-user-hierarchy"
                         value={newUser.hierarchyLevel}
                         onChange={(e) => setNewUser({ ...newUser, hierarchyLevel: e.target.value, stateId: "", branchId: "" })}
-                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <option value="NATIONAL">NATIONAL</option>
                         <option value="STATE">STATE</option>
@@ -336,7 +336,7 @@ export const Admin = () => {
                           value={newUser.stateId}
                           onChange={(e) => setNewUser({ ...newUser, stateId: e.target.value, branchId: "" })}
                           required
-                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <option value="">Select state...</option>
                           {states.map((s) => (
@@ -353,7 +353,7 @@ export const Admin = () => {
                           value={newUser.branchId}
                           onChange={(e) => setNewUser({ ...newUser, branchId: e.target.value })}
                           required
-                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus:outline-none focus:border-primary"
+                          className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <option value="">Select branch...</option>
                           {branches

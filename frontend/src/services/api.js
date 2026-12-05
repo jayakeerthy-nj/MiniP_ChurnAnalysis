@@ -27,11 +27,16 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("aegis_access_token");
-      const currentPath = window.location.pathname;
-      if (currentPath !== "/" && !currentPath.startsWith("/login")) {
-        window.location.href = "/";
+    const status = error.response?.status;
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("aegis_access_token");
+      const isStaleDemoToken = status === 403 && token?.startsWith("demo_jwt_");
+      if (status === 401 || isStaleDemoToken) {
+        localStorage.removeItem("aegis_access_token");
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/" && !currentPath.startsWith("/login")) {
+          window.location.href = "/login";
+        }
       }
     }
     return Promise.reject(error);

@@ -104,7 +104,7 @@ const StrategyCard = ({ strategy }) => {
         )}
 
         <div className={`border-l-2 ${tone.accent} pl-3`}>
-          <div className="text-[10px] font-mono uppercase tracking-wider text-muted">
+          <div className="text-xs text-muted">
             Prescribed action
           </div>
           <p className="mt-1 text-xs leading-relaxed text-neutral-200">
@@ -113,7 +113,7 @@ const StrategyCard = ({ strategy }) => {
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-muted">
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted">
             <span>Sample accounts</span>
             <span>
               Showing {samples.length} of {formatNumber(targetCount)}
@@ -291,7 +291,7 @@ export const Recommendations = () => {
               Prescriptive plans ordered by risk severity and revenue impact
             </p>
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
+          <span className="text-xs text-muted">
             {formatNumber(strategies.length)} playbooks
           </span>
         </div>

@@ -118,7 +118,7 @@ export const Segments = () => {
 
                 <Link
                   to={`/customers?segment=${seg.clusterId}`}
-                  className="mt-2 block w-full text-center py-1.5 bg-surface-subtle hover:bg-surface-hover border border-border rounded text-[11px] text-primary font-semibold uppercase tracking-wider transition-colors"
+                  className="mt-2 block w-full text-center py-1.5 bg-surface-subtle hover:bg-surface-hover border border-border rounded text-xs text-zinc-200 hover:text-white font-medium transition-colors"
                 >
                   View Cohort Customers &rarr;
                 </Link>
