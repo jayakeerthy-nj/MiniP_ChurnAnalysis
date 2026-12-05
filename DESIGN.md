@@ -1,9 +1,8 @@
 # cmd. Banking Risk & Churn Intelligence — Design System Specification (DESIGN.md)
 
-> **Document Version:** 2.0.0  
+> **Document Version:** 2.1.0  
 > **Status:** Active Standard  
-> **Last Updated:** November 2026  
-> **Source Specification:** [brand/design.md](brand/design.md)
+> **Last Updated:** December 2026  
 
 ---
 
@@ -13,14 +12,14 @@
 
 ### Core Visual Principles
 - **Financial Precision Terminal:** High-density, clutter-free, executive interface inspired by modern financial workstations (Linear, Bloomberg Terminal, Vercel).
-- **Monochrome & High-Contrast Hierarchy:** Dark canvas (`#09090b`), surface containers (`#131316`), and crisp foreground text (`#f4f4f5`) ensuring strict WCAG 2.1 AA compliance (minimum 4.5:1 text contrast).
-- **Semantic Micro-Telemetry:** Functional indicators (risk badges, pipeline states, deltas) use targeted semantic accents without rainbow noise.
+- **High-Contrast Dark Canvas:** Dark canvas (`#09090b`), surface containers (`#131316`), and crisp foreground text (`#f4f4f5`) ensuring strict WCAG 2.1 AA compliance (minimum 4.5:1 text contrast).
+- **Semantic Micro-Telemetry & Chart Colors:** Functional indicators (risk badges, donut/bar/trend charts, deltas) use consistent semantic accents without rainbow noise or jarring hover fill boxes (`cursor={false}` on BarCharts).
 
 ---
 
 ## 2. Color Palette & Token Architecture
 
-### 2.1 Base Theme Tokens (`frontend/src/index.css`)
+### 2.1 Base & Chart Theme Tokens (`frontend/src/index.css`)
 
 | Token | Hex Value | Usage |
 |---|---|---|
@@ -32,16 +31,21 @@
 | `--text-foreground` | `#f4f4f5` | Primary titles, KPI values, table data |
 | `--text-muted` | `#a1a1aa` | Field labels, captions, timestamps |
 | `--text-dim` | `#94a3b8` | Subdued metadata, secondary footnotes |
+| `--chart-1` | `#10b981` | Low Risk / Safe series |
+| `--chart-2` | `#3b82f6` | Primary Trend / Engagement series |
+| `--chart-3` | `#f59e0b` | Medium Risk / Revenue at Risk series |
+| `--chart-4` | `#f97316` | High Risk series |
+| `--chart-5` | `#ef4444` | Critical Risk / Churn Rate series |
 
 ### 2.2 Semantic Risk Indicators
 
-| Risk Tier | Probability Range | Badge Background | Text Color | Indicator Dot |
-|---|---|---|---|---|
-| **CRITICAL** | `80% - 100%` | `bg-red-950/60` | `text-red-400` | Red pulse (`animate-ping`) |
-| **HIGH** | `60% - 79%` | `bg-rose-950/50` | `text-rose-400` | Rose solid dot |
-| **MEDIUM / WARNING**| `30% - 59%` | `bg-amber-950/50` | `text-amber-400`| Amber solid dot |
-| **LOW / SAFE** | `0% - 29%` | `bg-emerald-950/50`| `text-emerald-400`| Emerald solid dot |
-| **NEUTRAL** | N/A | `bg-surface-subtle`| `text-neutral-300` | Zinc dot |
+| Risk Tier | Probability Range | Chart Color | Badge Background | Text Color | Indicator Dot |
+|---|---|---|---|---|---|
+| **CRITICAL** | `80% - 100%` | `#ef4444` | `bg-red-950/60` | `text-red-400` | Red pulse (`animate-pulse`) |
+| **HIGH** | `60% - 79%` | `#f97316` | `bg-orange-950/60` | `text-orange-400` | Orange solid dot |
+| **MEDIUM / WARNING** | `30% - 59%` | `#f59e0b` | `bg-amber-950/60` | `text-amber-400` | Amber solid dot |
+| **LOW / SAFE** | `0% - 29%` | `#10b981` | `bg-emerald-950/60` | `text-emerald-400` | Emerald solid dot |
+| **NEUTRAL** | N/A | `#3b82f6` | `bg-surface-subtle` | `text-neutral-300` | Zinc dot |
 
 ---
 
@@ -53,8 +57,8 @@
 
 ### Formatting Utilities (`frontend/src/utils/formatters.js`)
 - `formatCurrency(val)`: Formats in Indian Rupees (`₹1,30,888`).
-- `formatPercent(val)`: Intelligently converts ratios (`0.184`) or percentages (`18.4`) to `18.4%`.
-- `formatNumber(val)`: Standard localized digit grouping (`12,000`).
+- `formatPercent(val, decimals = 1, isRatio = false)`: Formats percentage values (`18.4%`); multiplies by `100` only when `isRatio` is `true`.
+- `formatNumber(val)`: Standard localized digit grouping (`25,000`).
 - `formatDate(val)`: Localized readable short dates (`11 Nov 2026`).
 
 ---
@@ -64,7 +68,7 @@
 To preserve executive elegance and maintain institutional standards, all components must adhere to:
 
 1. **No Stacked Eyebrow / Kicker Tags:**
-   - Do NOT place small uppercase category tags directly stacked above `h1` or `h2` headings (e.g. `DECISION ENGINE ARCHITECTURE` over a heading). Headings must be self-contained and clear.
+   - Do NOT place small uppercase category tags directly stacked above `h1` or `h2` headings. Headings must be self-contained and clear.
 2. **No Nested Cards Within Cards:**
    - Avoid nesting bordered container cards inside parent cards. Use flat rows with subtle dividers (`divide-y divide-border/40`), white space, or subtle well backgrounds (`bg-surface-subtle`).
 3. **Flat Page Header Architecture:**
@@ -82,15 +86,15 @@ To preserve executive elegance and maintain institutional standards, all compone
 
 - **Route Error Boundary:** `<ErrorBoundary>` wraps the application router outlet in `App.jsx`, catching unhandled JavaScript crashes gracefully with recovery options.
 - **Actionable Error Banners:** `<ErrorBanner error={...} onRetry={...} />` provides non-blocking alerts with retry buttons on all analytical pages.
-- **Offline Mode Fallback:** If the backend API on port `5001` is initializing or temporarily offline, the dashboard displays calibrated institutional baseline figures with a non-blocking retry banner.
+- **Offline Mode Fallback:** If the backend API on port `5000` is initializing or temporarily offline, the legacy dashboard displays calibrated baseline figures with a non-blocking retry banner.
 
 ---
 
 ## 6. Architecture & Ports Standard
 
-| Service | Technology | Port | Purpose |
-|---|---|---|---|
-| **Frontend** | React 18, Vite 8, Tailwind CSS | `5173` | Interactive analytical web application |
-| **Backend API** | Node.js, Express, TypeScript, Mongoose | `5001` | Business logic, JWT auth, MongoDB proxy |
-| **ML Service** | Python 3.9+, FastAPI, XGBoost, SHAP | `8000` | Real-time churn inference, calibration, K-Means |
-
+| Service | Technology | Dev Port | Docker Port | Purpose |
+|---|---|---|---|---|
+| **Frontend** | React 18, Vite 8, Tailwind CSS | `5173` | `3001:3000` | Interactive analytical web application |
+| **Backend API** | Node.js, Express, TypeScript, `pg` | `5000` | `5001:5000` | Business logic, JWT auth, PostgreSQL queries |
+| **PostgreSQL** | PostgreSQL 16 (`postgres:16-alpine`) | `5433` | `5433:5432` | Relational banking hierarchy, features, audit logs |
+| **ML Service** | Python 3.9+, FastAPI, XGBoost, SHAP | `8000` | `8001:8000` | Real-time churn inference, calibration, K-Means |

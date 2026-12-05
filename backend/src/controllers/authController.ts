@@ -1,9 +1,23 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { User } from "../models/User.js";
+import { query } from "../config/db.js";
 import { ENV } from "../config/env.js";
 import { logAudit } from "../middleware/audit.js";
+
+const USER_SELECT_PUBLIC = `
+  user_id AS "userId",
+  name,
+  email,
+  role,
+  hierarchy_level AS "hierarchyLevel",
+  state_id AS "stateId",
+  branch_id AS "branchId",
+  assigned_permissions AS "assignedPermissions",
+  title,
+  branch,
+  created_at AS "createdAt"
+`;
 
 export const authController = {
   async login(req: Request, res: Response): Promise<void> {
@@ -13,7 +27,12 @@ export const authController = {
       return;
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const result = await query(
+      `SELECT ${USER_SELECT_PUBLIC}, password_hash AS "passwordHash"
+       FROM users WHERE email = $1 LIMIT 1`,
+      [String(email).toLowerCase().trim()]
+    );
+    const user = result.rows[0];
     if (!user) {
       await logAudit({
         userId: "UNKNOWN",
@@ -85,8 +104,11 @@ export const authController = {
       res.status(401).json({ success: false, error: "Not authenticated" });
       return;
     }
-    const user = await User.findOne({ userId: req.user.userId }).select("-passwordHash");
-    res.json({ success: true, user });
+    const result = await query(
+      `SELECT ${USER_SELECT_PUBLIC} FROM users WHERE user_id = $1 LIMIT 1`,
+      [req.user.userId]
+    );
+    res.json({ success: true, user: result.rows[0] || null });
   },
 
   async refreshToken(req: Request, res: Response): Promise<void> {
@@ -98,7 +120,11 @@ export const authController = {
 
     try {
       const decoded = jwt.verify(token, ENV.JWT_REFRESH_SECRET) as any;
-      const user = await User.findOne({ userId: decoded.userId });
+      const result = await query(
+        `SELECT ${USER_SELECT_PUBLIC} FROM users WHERE user_id = $1 LIMIT 1`,
+        [decoded.userId]
+      );
+      const user = result.rows[0];
       if (!user) {
         res.status(401).json({ success: false, error: "User does not exist" });
         return;
@@ -118,7 +144,7 @@ export const authController = {
       };
       const newAccessToken = jwt.sign(payload, ENV.JWT_ACCESS_SECRET, { expiresIn: ENV.JWT_ACCESS_EXPIRES_IN as any });
       res.json({ success: true, accessToken: newAccessToken });
-    } catch (e) {
+    } catch {
       res.status(403).json({ success: false, error: "Invalid refresh token" });
     }
   },

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
+import { query } from "../config/db.js";
+import { customerFeaturesSelect } from "../db/mappers.js";
 import { mlClientService } from "../services/mlClientService.js";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
-import { Customer } from "../models/Customer.js";
 import { canAccessCustomer } from "../middleware/hierarchy.js";
 
 export const simulatorController = {
@@ -10,7 +10,12 @@ export const simulatorController = {
 
     let baseFeatures = originalFeatures;
     if (customerId) {
-      const cust = await Customer.findOne({ customerId }).select("customerId stateId branchId");
+      const custRes = await query<{ customerId: string; stateId: string | null; branchId: string | null }>(
+        `SELECT customer_id AS "customerId", state_id AS "stateId", branch_id AS "branchId"
+         FROM customers WHERE customer_id = $1 LIMIT 1`,
+        [customerId]
+      );
+      const cust = custRes.rows[0];
       if (cust && !canAccessCustomer(req.orgScope!, cust)) {
         res.status(403).json({
           success: false,
@@ -19,9 +24,12 @@ export const simulatorController = {
         return;
       }
       if (!baseFeatures) {
-        const featDoc = await CustomerFeatures.findOne({ customerId });
-        if (featDoc) {
-          baseFeatures = featDoc.toObject();
+        const featRes = await query(
+          `SELECT ${customerFeaturesSelect("cf")} FROM customer_features cf WHERE cf.customer_id = $1 LIMIT 1`,
+          [customerId]
+        );
+        if (featRes.rows[0]) {
+          baseFeatures = featRes.rows[0];
         }
       }
     }

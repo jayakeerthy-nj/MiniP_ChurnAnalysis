@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { Branch } from "../models/Branch.js";
+import { query } from "../config/db.js";
 import { OrgScope } from "./auth.js";
 
 /**
@@ -65,7 +65,7 @@ export interface ScopedQueryResult {
 }
 
 /**
- * Computes a MongoDB filter `{ stateId?, branchId? }` that strictly enforces
+ * Computes a scoped organizational filter `{ stateId?, branchId? }` that strictly enforces
  * the authenticated user's scope while allowing downward drill-down for higher levels.
  */
 export async function resolveScopedFilter(
@@ -81,8 +81,12 @@ export async function resolveScopedFilter(
     }
     if (requestedBranchId && requestedBranchId !== "ALL") {
       if (filter.stateId) {
-        const br = await Branch.findOne({ branchId: requestedBranchId }).select("stateId");
-        if (br && br.stateId !== filter.stateId) {
+        const res = await query<{ state_id: string }>(
+          `SELECT state_id FROM branches WHERE branch_id = $1 LIMIT 1`,
+          [requestedBranchId]
+        );
+        const br = res.rows[0];
+        if (br && br.state_id !== filter.stateId) {
           return { allowed: false, error: "Branch does not belong to the requested state", filter: {} };
         }
       }
@@ -101,8 +105,12 @@ export async function resolveScopedFilter(
     }
     filter.stateId = scope.stateId!;
     if (requestedBranchId && requestedBranchId !== "ALL") {
-      const br = await Branch.findOne({ branchId: requestedBranchId }).select("stateId");
-      if (!br || br.stateId !== scope.stateId) {
+      const res = await query<{ state_id: string }>(
+        `SELECT state_id FROM branches WHERE branch_id = $1 LIMIT 1`,
+        [requestedBranchId]
+      );
+      const br = res.rows[0];
+      if (!br || br.state_id !== scope.stateId) {
         return {
           allowed: false,
           error: `Forbidden: Branch ${requestedBranchId} is outside your assigned state (${scope.stateId})`,
@@ -150,8 +158,12 @@ export async function canAccessBranch(scope: OrgScope, targetBranchId: string): 
   if (scope.level === "NATIONAL") return true;
   if (scope.level === "BRANCH") return scope.branchId === targetBranchId;
   // STATE level: branch must belong to scope.stateId
-  const branch = await Branch.findOne({ branchId: targetBranchId }).select("stateId");
-  return !!branch && branch.stateId === scope.stateId;
+  const res = await query<{ state_id: string }>(
+    `SELECT state_id FROM branches WHERE branch_id = $1 LIMIT 1`,
+    [targetBranchId]
+  );
+  const branch = res.rows[0];
+  return !!branch && branch.state_id === scope.stateId;
 }
 
 /**

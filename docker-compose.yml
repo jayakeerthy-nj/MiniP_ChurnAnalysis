@@ -1,13 +1,17 @@
 services:
-  mongodb:
-    image: mongo:7
-    container_name: cmd-mongo
+  postgres:
+    image: postgres:16-alpine
+    container_name: cmd-postgres
     ports:
-      - "27017:27017"
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=banking_churn
     volumes:
-      - mongo_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d banking_churn"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,7 +49,7 @@ services:
     environment:
       - PORT=5000
       - NODE_ENV=production
-      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/banking_churn_db}
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/banking_churn
       - ML_SERVICE_URL=http://ml-service:8000
       - ML_SERVICE_API_KEY=${ML_SERVICE_API_KEY:-aegis_ml_internal_key}
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-aegis_super_secret_access_jwt_key_2026}
@@ -58,7 +62,7 @@ services:
       - ./data:/app/data
       - ./ml-service/artifacts:/app/artifacts:ro
     depends_on:
-      mongodb:
+      postgres:
         condition: service_healthy
       ml-service:
         condition: service_healthy
@@ -82,4 +86,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  mongo_data:
+  postgres_data:

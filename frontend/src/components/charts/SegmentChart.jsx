@@ -63,7 +63,7 @@ export const SegmentChart = ({ data = [], height = 240 }) => {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={chartData}
-          margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+          margin={{ top: 10, right: 10, left: -8, bottom: 0 }}
         >
           <CartesianGrid stroke="#27272a" strokeDasharray="3 3" vertical={false} />
           <XAxis

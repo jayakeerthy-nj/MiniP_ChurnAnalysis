@@ -161,7 +161,7 @@
         <div class="pipeline-card animate-in delay-1">
           <div class="stage">Stage 01 — Ingestion</div>
           <h3>Data Generation & Ingestion</h3>
-          <p>Synthetic banking data generator produces 12,000 customer profiles with realistic Kaggle-inspired distributions — balances, tenure, products, digital usage, and complaints.</p>
+          <p>Synthetic banking data generator produces 25,000 customer profiles with realistic distributions across balances, tenure, products, digital usage, and complaints.</p>
           <div class="tech"><span>Python</span><span>NumPy</span><span>JSON</span><span>CSV</span></div>
         </div>
 
@@ -223,8 +223,8 @@
           </div>
           <div class="flow-arrow">→</div>
           <div class="flow-node" style="border-color: rgba(251,191,36,0.3);">
-            <div class="node-title" style="color: var(--amber);">MongoDB</div>
-            <div class="node-sub">12K Customer Records</div>
+            <div class="node-title" style="color: var(--amber);">PostgreSQL 16</div>
+            <div class="node-sub">25K Customer Records</div>
           </div>
         </div>
 
@@ -291,7 +291,7 @@
             <li><span class="dot" style="background: var(--emerald);"></span> Node.js + Express.js</li>
             <li><span class="dot" style="background: var(--emerald);"></span> TypeScript</li>
             <li><span class="dot" style="background: var(--emerald);"></span> JWT Authentication (RBAC)</li>
-            <li><span class="dot" style="background: var(--emerald);"></span> Mongoose ODM</li>
+            <li><span class="dot" style="background: var(--emerald);"></span> node-postgres (pg)</li>
             <li><span class="dot" style="background: var(--emerald);"></span> bcryptjs Hashing</li>
           </ul>
         </div>
@@ -299,10 +299,10 @@
         <div class="stack-card animate-in delay-3">
           <div class="layer-label" style="color: var(--amber);">Database</div>
           <ul>
-            <li><span class="dot" style="background: var(--amber);"></span> MongoDB</li>
-            <li><span class="dot" style="background: var(--amber);"></span> 12,000 Customer Records</li>
-            <li><span class="dot" style="background: var(--amber);"></span> 10 Collections</li>
-            <li><span class="dot" style="background: var(--amber);"></span> JSON Seed Pipeline</li>
+            <li><span class="dot" style="background: var(--amber);"></span> PostgreSQL 16</li>
+            <li><span class="dot" style="background: var(--amber);"></span> 25,000 Customer Records</li>
+            <li><span class="dot" style="background: var(--amber);"></span> 13 Relational Tables</li>
+            <li><span class="dot" style="background: var(--amber);"></span> SQL Schema &amp; Seed Pipeline</li>
           </ul>
         </div>
 

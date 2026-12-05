@@ -54,7 +54,7 @@ export const NationalDashboard = () => {
       setData(res.data);
     } catch (err) {
       console.error("National analytics load failed:", err);
-      setError("Unable to load National HQ analytics. Ensure backend and MongoDB are running.");
+      setError("Unable to load National HQ analytics. Ensure backend and PostgreSQL are running.");
     } finally {
       setLoading(false);
     }
@@ -159,7 +159,9 @@ export const NationalDashboard = () => {
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} unit="%" />
                 <Tooltip
                   cursor={false}
-                  contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
+                  contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12, color: "#ffffff" }}
+                  labelStyle={{ color: "#ffffff", fontWeight: 600 }}
+                  itemStyle={{ color: "#e4e4e7" }}
                 />
                 <Bar dataKey="churnRate" name="Churn Rate (%)" fill="#ef4444" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -177,7 +179,9 @@ export const NationalDashboard = () => {
                 <Tooltip
                   cursor={false}
                   formatter={(val) => formatCurrency(val)}
-                  contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
+                  contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12, color: "#ffffff" }}
+                  labelStyle={{ color: "#ffffff", fontWeight: 600 }}
+                  itemStyle={{ color: "#e4e4e7" }}
                 />
                 <Bar dataKey="revenueAtRisk" name="Revenue at Risk" fill="#f59e0b" radius={[4, 4, 0, 0]} />
               </BarChart>

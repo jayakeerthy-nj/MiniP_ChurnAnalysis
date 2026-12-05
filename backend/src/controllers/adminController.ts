@@ -1,9 +1,5 @@
 import { Request, Response } from "express";
-import { User } from "../models/User.js";
-import { AuditLog } from "../models/AuditLog.js";
-import { ModelVersion } from "../models/ModelVersion.js";
-import { State } from "../models/State.js";
-import { Branch } from "../models/Branch.js";
+import { query } from "../config/db.js";
 import { mlClientService } from "../services/mlClientService.js";
 import bcrypt from "bcryptjs";
 import csv from "csv-parser";
@@ -12,8 +8,23 @@ import { logAudit } from "../middleware/audit.js";
 
 export const adminController = {
   async getUsers(req: Request, res: Response): Promise<void> {
-    const users = await User.find().select("-passwordHash").sort({ createdAt: -1 });
-    res.json({ success: true, users });
+    const result = await query(
+      `SELECT
+         user_id AS "userId",
+         name,
+         email,
+         role,
+         hierarchy_level AS "hierarchyLevel",
+         state_id AS "stateId",
+         branch_id AS "branchId",
+         assigned_permissions AS "assignedPermissions",
+         title,
+         branch,
+         created_at AS "createdAt"
+       FROM users
+       ORDER BY created_at DESC`
+    );
+    res.json({ success: true, users: result.rows });
   },
 
   async createUser(req: Request, res: Response): Promise<void> {
@@ -23,8 +34,9 @@ export const adminController = {
       return;
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
-    if (existing) {
+    const normEmail = String(email).toLowerCase().trim();
+    const existing = await query(`SELECT user_id FROM users WHERE email = $1 LIMIT 1`, [normEmail]);
+    if (existing.rows.length > 0) {
       res.status(400).json({ success: false, error: "User already exists with this email" });
       return;
     }
@@ -36,8 +48,6 @@ export const adminController = {
       return;
     }
 
-    // Hierarchy assignment: a scoped MANAGER must never silently default
-    // to NATIONAL scope (Mongoose schema default) with null state/branch.
     const validLevels = ["NATIONAL", "STATE", "BRANCH"];
     let assignedLevel = hierarchyLevel ? String(hierarchyLevel).toUpperCase() : undefined;
     if (assignedLevel && !validLevels.includes(assignedLevel)) {
@@ -61,44 +71,44 @@ export const adminController = {
         res.status(400).json({ success: false, error: "stateId is required for STATE-level users" });
         return;
       }
-      const state = await State.findOne({ stateId: String(stateId) }).select("stateId");
-      if (!state) {
+      const stRes = await query<{ state_id: string }>(`SELECT state_id FROM states WHERE state_id = $1 LIMIT 1`, [String(stateId)]);
+      if (stRes.rows.length === 0) {
         res.status(400).json({ success: false, error: `State ${stateId} not found` });
         return;
       }
-      assignedStateId = state.stateId;
+      assignedStateId = stRes.rows[0].state_id;
     } else if (assignedLevel === "BRANCH") {
       if (!branchId) {
         res.status(400).json({ success: false, error: "branchId is required for BRANCH-level users" });
         return;
       }
-      const branch = await Branch.findOne({ branchId: String(branchId) }).select("branchId stateId");
-      if (!branch) {
+      const brRes = await query<{ branch_id: string; state_id: string }>(
+        `SELECT branch_id, state_id FROM branches WHERE branch_id = $1 LIMIT 1`,
+        [String(branchId)]
+      );
+      if (brRes.rows.length === 0) {
         res.status(400).json({ success: false, error: `Branch ${branchId} not found` });
         return;
       }
-      if (stateId && String(stateId) !== branch.stateId) {
+      if (stateId && String(stateId) !== brRes.rows[0].state_id) {
         res.status(400).json({ success: false, error: "branchId does not belong to the requested stateId" });
         return;
       }
-      assignedBranchId = branch.branchId;
-      assignedStateId = branch.stateId;
+      assignedBranchId = brRes.rows[0].branch_id;
+      assignedStateId = brRes.rows[0].state_id;
     }
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
     const userId = `USR-${Date.now().toString().slice(-6)}`;
 
-    const newUser = await User.create({
-      userId,
-      name,
-      email: email.toLowerCase().trim(),
-      passwordHash,
-      role: assignedRole,
-      hierarchyLevel: assignedLevel,
-      stateId: assignedStateId,
-      branchId: assignedBranchId
-    });
+    const insertRes = await query(
+      `INSERT INTO users (user_id, name, email, password_hash, role, hierarchy_level, state_id, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING user_id AS "userId", name, email, role, hierarchy_level AS "hierarchyLevel", state_id AS "stateId", branch_id AS "branchId", created_at AS "createdAt"`,
+      [userId, name, normEmail, passwordHash, assignedRole, assignedLevel, assignedStateId, assignedBranchId]
+    );
+    const newUser = insertRes.rows[0];
 
     if (req.user) {
       await logAudit({
@@ -113,16 +123,7 @@ export const adminController = {
 
     res.status(201).json({
       success: true,
-      user: {
-        userId: newUser.userId,
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role,
-        hierarchyLevel: newUser.hierarchyLevel,
-        stateId: newUser.stateId,
-        branchId: newUser.branchId,
-        createdAt: newUser.createdAt
-      }
+      user: newUser
     });
   },
 
@@ -131,28 +132,58 @@ export const adminController = {
     const parsedLimit = parseInt(String(req.query.limit || "25"), 10);
     const page = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
     const limit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 25 : parsedLimit));
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
 
-    const [logs, total] = await Promise.all([
-      AuditLog.find().sort({ timestamp: -1 }).skip(skip).limit(limit),
-      AuditLog.countDocuments()
+    const [logsRes, countRes] = await Promise.all([
+      query(
+        `SELECT
+           id,
+           user_id AS "userId",
+           user_name AS "userName",
+           role,
+           action,
+           resource,
+           timestamp,
+           success,
+           metadata
+         FROM audit_logs
+         ORDER BY timestamp DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset]
+      ),
+      query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM audit_logs`)
     ]);
+    const total = countRes.rows[0]?.total || 0;
 
     res.json({
       success: true,
-      logs,
+      logs: logsRes.rows,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
     });
   },
 
   async getModelMonitoring(req: Request, res: Response): Promise<void> {
-    const liveMetrics = await mlClientService.getMetrics();
-    const savedVersions = await ModelVersion.find().sort({ trainingTimestamp: -1 });
+    const [liveMetrics, savedRes] = await Promise.all([
+      mlClientService.getMetrics(),
+      query(
+        `SELECT
+           model_version AS "modelVersion",
+           current_model AS "currentModel",
+           training_timestamp AS "trainingTimestamp",
+           dataset_size AS "datasetSize",
+           features_count AS "featuresCount",
+           evaluation_metrics AS "evaluationMetrics",
+           feature_importance AS "featureImportance",
+           silhouette_score AS "silhouetteScore"
+         FROM model_versions
+         ORDER BY training_timestamp DESC`
+      )
+    ]);
 
     res.json({
       success: true,
-      currentModel: liveMetrics?.modelVersions || savedVersions[0] || null,
-      history: savedVersions
+      currentModel: liveMetrics?.modelVersions || savedRes.rows[0] || null,
+      history: savedRes.rows
     });
   },
 
@@ -163,7 +194,6 @@ export const adminController = {
       return;
     }
 
-    // Real ingestion validation: parse the uploaded CSV and validate each row.
     const rows: Record<string, string>[] = [];
     let parsed = true;
     await new Promise<void>((resolve, reject) => {
@@ -188,7 +218,7 @@ export const adminController = {
     const validStatuses = new Set(["ACTIVE", "CHURNED", "DORMANT"]);
 
     rows.forEach((row, idx) => {
-      const rowNum = idx + 2; // header is row 1
+      const rowNum = idx + 2;
       let rowOk = true;
       const fail = (column: string, error: string) => {
         rowOk = false;

@@ -124,7 +124,22 @@ export const BranchDashboard = ({ branchIdProp }) => {
                 <YAxis stroke="#71717a" fontSize={11} tickLine={false} />
                 <Tooltip
                   cursor={false}
-                  contentStyle={{ backgroundColor: "#121216", border: "1px solid #222226", borderRadius: 8, fontSize: 12 }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const count = payload[0]?.value ?? 0;
+                    const color = PROB_BAND_COLORS[label] || "#3b82f6";
+                    return (
+                      <div className="rounded-[10px] bg-popover px-3 py-2 text-[12px] text-white shadow-xl ring-1 ring-border">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                          <p className="font-semibold text-white">{label}</p>
+                        </div>
+                        <p className="text-neutral-300 tabular-nums">
+                          Customers: <span className="font-medium text-white">{formatNumber(count)}</span>
+                        </p>
+                      </div>
+                    );
+                  }}
                 />
                 <Bar dataKey="count" name="Customers" radius={[4, 4, 0, 0]}>
                   {probabilityDistribution.map((entry, idx) => (

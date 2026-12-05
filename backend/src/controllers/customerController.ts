@@ -1,14 +1,25 @@
 import { Request, Response } from "express";
-import { Customer } from "../models/Customer.js";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
-import { Account } from "../models/Account.js";
-import { Transaction } from "../models/Transaction.js";
-import { Complaint } from "../models/Complaint.js";
-import { DigitalInteraction } from "../models/DigitalInteraction.js";
+import { query } from "../config/db.js";
+import { buildOrgWhere, customerFeaturesSelect } from "../db/mappers.js";
 import { mlClientService } from "../services/mlClientService.js";
 import { geminiService } from "../services/geminiService.js";
 import { logAudit } from "../middleware/audit.js";
 import { resolveScopedFilter, canAccessCustomer } from "../middleware/hierarchy.js";
+
+const SORT_COLUMN_MAP: Record<string, string> = {
+  customerId: "c.customer_id",
+  name: "c.name",
+  age: "c.age",
+  city: "c.city",
+  income: "c.income",
+  creditScore: "c.credit_score",
+  tenureMonths: "c.tenure_months",
+  "features.currentBalance": "cf.current_balance",
+  "features.numberOfProducts": "cf.number_of_products",
+  "features.transactionsPerMonth": "cf.transactions_per_month",
+  "features.engagementScore": "cf.engagement_score",
+  "features.predictedChurnProb": "cf.predicted_churn_prob"
+};
 
 export const customerController = {
   async getCustomers(req: Request, res: Response): Promise<void> {
@@ -16,9 +27,12 @@ export const customerController = {
     const parsedLimit = parseInt(String(req.query.limit || "15"), 10);
     const page = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
     const limit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 15 : parsedLimit));
-    const skip = (page - 1) * limit;
+    const offset = (page - 1) * limit;
 
-    const { search, risk, segment, city, stateId, branchId, minBalance, maxBalance, minEngagement, maxEngagement, sortBy, sortOrder } = req.query;
+    const {
+      search, risk, segment, city, stateId, branchId,
+      minBalance, maxBalance, minEngagement, maxEngagement, sortBy, sortOrder
+    } = req.query;
 
     const scoped = await resolveScopedFilter(
       req.orgScope!,
@@ -30,117 +44,103 @@ export const customerController = {
       return;
     }
 
-    const matchStage: Record<string, any> = { ...scoped.filter };
+    const params: any[] = [];
+    const clauses: string[] = [];
 
     if (risk && risk !== "ALL") {
-      matchStage["features.predictedRiskLevel"] = risk;
+      params.push(String(risk));
+      clauses.push(`cf.predicted_risk_level = $${params.length}`);
     }
     if (segment !== undefined && segment !== "" && segment !== "ALL") {
       const segNum = parseInt(String(segment), 10);
       if (!Number.isNaN(segNum)) {
-        matchStage["features.cluster"] = segNum;
+        params.push(segNum);
+        clauses.push(`cf.cluster = $${params.length}`);
       }
     }
     if (city && city !== "ALL") {
-      matchStage.city = city;
+      params.push(String(city));
+      clauses.push(`c.city = $${params.length}`);
     }
     const minBalNum = minBalance !== undefined && minBalance !== "" ? Number(minBalance) : NaN;
     const maxBalNum = maxBalance !== undefined && maxBalance !== "" ? Number(maxBalance) : NaN;
-    if (Number.isFinite(minBalNum) || Number.isFinite(maxBalNum)) {
-      matchStage["features.currentBalance"] = {};
-      if (Number.isFinite(minBalNum)) matchStage["features.currentBalance"].$gte = minBalNum;
-      if (Number.isFinite(maxBalNum)) matchStage["features.currentBalance"].$lte = maxBalNum;
+    if (Number.isFinite(minBalNum)) {
+      params.push(minBalNum);
+      clauses.push(`cf.current_balance >= $${params.length}`);
+    }
+    if (Number.isFinite(maxBalNum)) {
+      params.push(maxBalNum);
+      clauses.push(`cf.current_balance <= $${params.length}`);
     }
     const minEngNum = minEngagement !== undefined && minEngagement !== "" ? Number(minEngagement) : NaN;
     const maxEngNum = maxEngagement !== undefined && maxEngagement !== "" ? Number(maxEngagement) : NaN;
-    if (Number.isFinite(minEngNum) || Number.isFinite(maxEngNum)) {
-      matchStage["features.engagementScore"] = {};
-      if (Number.isFinite(minEngNum)) matchStage["features.engagementScore"].$gte = minEngNum;
-      if (Number.isFinite(maxEngNum)) matchStage["features.engagementScore"].$lte = maxEngNum;
+    if (Number.isFinite(minEngNum)) {
+      params.push(minEngNum);
+      clauses.push(`cf.engagement_score >= $${params.length}`);
+    }
+    if (Number.isFinite(maxEngNum)) {
+      params.push(maxEngNum);
+      clauses.push(`cf.engagement_score <= $${params.length}`);
     }
 
     if (search) {
-      const s = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const s = String(search).trim();
       if (s) {
-        matchStage.$or = [
-          { customerId: { $regex: s, $options: "i" } },
-          { name: { $regex: s, $options: "i" } },
-          { city: { $regex: s, $options: "i" } }
-        ];
+        params.push(`%${s}%`);
+        const p = `$${params.length}`;
+        clauses.push(`(c.customer_id ILIKE ${p} OR c.name ILIKE ${p} OR c.city ILIKE ${p})`);
       }
     }
 
-    const ALLOWED_SORT_FIELDS = new Set([
-      "customerId",
-      "name",
-      "age",
-      "city",
-      "income",
-      "creditScore",
-      "tenureMonths",
-      "features.currentBalance",
-      "features.numberOfProducts",
-      "features.transactionsPerMonth",
-      "features.engagementScore",
-      "features.predictedChurnProb"
+    const whereSql = buildOrgWhere(scoped.filter, "c", params, clauses);
+    const sortCol = SORT_COLUMN_MAP[String(sortBy || "")] || "cf.predicted_churn_prob";
+    const sortDir = sortOrder === "asc" ? "ASC" : "DESC";
+
+    const countQuery = `
+      SELECT COUNT(*)::int AS total
+      FROM customers c
+      LEFT JOIN customer_features cf ON cf.customer_id = c.customer_id
+      ${whereSql}
+    `;
+
+    const dataParams = [...params, limit, offset];
+    const dataQuery = `
+      SELECT
+        c.customer_id AS "customerId",
+        c.name,
+        c.age,
+        c.city,
+        c.income,
+        c.credit_score AS "creditScore",
+        c.tenure_months AS "tenureMonths",
+        c.account_status AS "accountStatus",
+        c.state_id AS "stateId",
+        c.branch_id AS "branchId",
+        cf.current_balance AS "currentBalance",
+        cf.number_of_products AS "numberOfProducts",
+        cf.transactions_per_month AS "transactionsPerMonth",
+        cf.engagement_score AS "engagementScore",
+        cf.engagement_category AS "engagementCategory",
+        cf.predicted_churn_prob AS "predictedChurnProb",
+        cf.predicted_risk_level AS "predictedRiskLevel",
+        cf.cluster,
+        cf.unresolved_complaints AS "unresolvedComplaints"
+      FROM customers c
+      LEFT JOIN customer_features cf ON cf.customer_id = c.customer_id
+      ${whereSql}
+      ORDER BY ${sortCol} ${sortDir} NULLS LAST, c.customer_id ASC
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+    `;
+
+    const [countRes, dataRes] = await Promise.all([
+      query<{ total: number }>(countQuery, params),
+      query(dataQuery, dataParams)
     ]);
-    const requestedSort = String(sortBy || "");
-    const sortField = ALLOWED_SORT_FIELDS.has(requestedSort) ? requestedSort : "features.predictedChurnProb";
-    const sortDir = sortOrder === "asc" ? 1 : -1;
 
-    const pipeline: any[] = [
-      {
-        $lookup: {
-          from: "customerfeatures",
-          localField: "customerId",
-          foreignField: "customerId",
-          as: "features"
-        }
-      },
-      { $unwind: { path: "$features", preserveNullAndEmptyArrays: true } },
-      { $match: matchStage },
-      {
-        $facet: {
-          data: [
-            { $sort: { [sortField]: sortDir } },
-            { $skip: skip },
-            { $limit: limit },
-            {
-              $project: {
-                customerId: 1,
-                name: 1,
-                age: 1,
-                city: 1,
-                income: 1,
-                creditScore: 1,
-                tenureMonths: 1,
-                accountStatus: 1,
-                stateId: 1,
-                branchId: 1,
-                currentBalance: "$features.currentBalance",
-                numberOfProducts: "$features.numberOfProducts",
-                transactionsPerMonth: "$features.transactionsPerMonth",
-                engagementScore: "$features.engagementScore",
-                engagementCategory: "$features.engagementCategory",
-                predictedChurnProb: "$features.predictedChurnProb",
-                predictedRiskLevel: "$features.predictedRiskLevel",
-                cluster: "$features.cluster",
-                unresolvedComplaints: "$features.unresolvedComplaints"
-              }
-            }
-          ],
-          totalCount: [{ $count: "count" }]
-        }
-      }
-    ];
-
-    const result = await Customer.aggregate(pipeline);
-    const customers = result[0]?.data || [];
-    const total = result[0]?.totalCount[0]?.count || 0;
-
+    const total = countRes.rows[0]?.total || 0;
     res.json({
       success: true,
-      customers,
+      customers: dataRes.rows,
       pagination: {
         page,
         limit,
@@ -152,7 +152,26 @@ export const customerController = {
 
   async getCustomer360(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
-    const customer = await Customer.findOne({ customerId: id });
+    const custRes = await query(
+      `SELECT
+         customer_id AS "customerId",
+         name,
+         age,
+         gender,
+         income,
+         occupation,
+         city,
+         credit_score AS "creditScore",
+         tenure_months AS "tenureMonths",
+         account_status AS "accountStatus",
+         state_id AS "stateId",
+         branch_id AS "branchId",
+         created_at AS "createdAt",
+         updated_at AS "updatedAt"
+       FROM customers WHERE customer_id = $1 LIMIT 1`,
+      [id]
+    );
+    const customer = custRes.rows[0];
     if (!customer) {
       res.status(404).json({ success: false, error: "Customer not found" });
       return;
@@ -162,34 +181,54 @@ export const customerController = {
       return;
     }
 
-    const [features, accounts, transactions, complaints, digitalInteractions] = await Promise.all([
-      CustomerFeatures.findOne({ customerId: id }),
-      Account.find({ customerId: id }),
-      Transaction.find({ customerId: id }).sort({ date: -1 }).limit(30),
-      Complaint.find({ customerId: id }).sort({ createdAt: -1 }),
-      DigitalInteraction.find({ customerId: id }).sort({ date: -1 }).limit(40)
+    const [featRes, accRes, txRes, compRes, digRes] = await Promise.all([
+      query(`SELECT ${customerFeaturesSelect("cf")} FROM customer_features cf WHERE cf.customer_id = $1 LIMIT 1`, [id]),
+      query(
+        `SELECT account_id AS "accountId", customer_id AS "customerId", account_type AS "accountType", balance, opened_at AS "openedAt", status, branch
+         FROM accounts WHERE customer_id = $1`,
+        [id]
+      ),
+      query(
+        `SELECT transaction_id AS "transactionId", customer_id AS "customerId", date, amount, transaction_type AS "transactionType", channel, category, merchant
+         FROM transactions WHERE customer_id = $1 ORDER BY date DESC LIMIT 30`,
+        [id]
+      ),
+      query(
+        `SELECT complaint_id AS "complaintId", customer_id AS "customerId", category, severity, status, created_at AS "createdAt", resolved_at AS "resolvedAt", resolution_time AS "resolutionTime"
+         FROM complaints WHERE customer_id = $1 ORDER BY created_at DESC`,
+        [id]
+      ),
+      query(
+        `SELECT interaction_id AS "interactionId", customer_id AS "customerId", date, platform, login_count AS "loginCount", session_duration AS "sessionDuration", feature_used AS "featureUsed"
+         FROM digital_interactions WHERE customer_id = $1 ORDER BY date DESC LIMIT 40`,
+        [id]
+      )
     ]);
+
+    const features = featRes.rows[0] || null;
+    const accounts = accRes.rows;
+    const transactions = txRes.rows;
+    const complaints = compRes.rows;
+    const digitalInteractions = digRes.rows;
 
     const modelId = (req.query.modelId || req.query.model) as string | undefined;
     let combinedModels: string[] | undefined = undefined;
     if (req.query.combinedModels) {
       combinedModels = Array.isArray(req.query.combinedModels)
         ? (req.query.combinedModels as string[])
-        : String(req.query.combinedModels).split(",").map(s => s.trim()).filter(Boolean);
+        : String(req.query.combinedModels).split(",").map((s) => s.trim()).filter(Boolean);
     }
 
-    // Live or cached ML Prediction
     let prediction = null;
     if (features) {
       try {
-        prediction = await mlClientService.predictChurn(features.toObject(), modelId, combinedModels);
+        prediction = await mlClientService.predictChurn(features, modelId, combinedModels);
       } catch (err: any) {
         console.warn("Prediction error in getCustomer360, falling back to default:", err.message);
-        prediction = await mlClientService.predictChurn(features.toObject());
+        prediction = await mlClientService.predictChurn(features);
       }
     }
 
-    // Behavioral timeline (aggregate 6 months anchored to latest customer activity)
     const timeline = [];
     const latestDates = [
       transactions[0]?.date ? new Date(transactions[0].date).getTime() : 0,
@@ -197,44 +236,36 @@ export const customerController = {
       complaints[0]?.createdAt ? new Date(complaints[0].createdAt).getTime() : 0
     ].filter((ts) => Number.isFinite(ts) && ts > 0);
     const now = latestDates.length > 0 ? new Date(Math.max(...latestDates)) : new Date();
+
     for (let m = 5; m >= 0; m--) {
       const monthStart = new Date(now.getFullYear(), now.getMonth() - m, 1);
-      const monthEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 0);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 0, 23, 59, 59, 999);
       const monthName = monthStart.toLocaleString("default", { month: "short" });
 
       const txsInMonth = transactions.filter(
         (t) => new Date(t.date) >= monthStart && new Date(t.date) <= monthEnd
       );
-      const txCount = txsInMonth.length;
-      const txVol = txsInMonth.reduce((sum, t) => sum + t.amount, 0);
-
       const digInMonth = digitalInteractions.filter(
         (d) => new Date(d.date) >= monthStart && new Date(d.date) <= monthEnd
       );
-      const digCount = digInMonth.length;
-
       const compInMonth = complaints.filter(
         (c) => new Date(c.createdAt) >= monthStart && new Date(c.createdAt) <= monthEnd
       );
 
       timeline.push({
         month: monthName,
-        transactionCount: txCount,
-        transactionVolume: Math.round(txVol),
-        digitalLogins: digCount,
+        transactionCount: txsInMonth.length,
+        transactionVolume: Math.round(txsInMonth.reduce((sum, t) => sum + Number(t.amount || 0), 0)),
+        digitalLogins: digInMonth.length,
         complaints: compInMonth.length
       });
     }
 
-    // Merge features into customer object so all attributes are present
-    const customerObj = customer.toObject();
-    const featuresObj = features ? features.toObject() : {};
     const mergedCustomer = {
-      ...customerObj,
-      ...featuresObj
+      ...customer,
+      ...(features || {})
     };
 
-    // Construct riskDrivers from prediction if present
     const riskDrivers = prediction?.topRiskFactors
       ? [
           ...(prediction.topRiskFactors || []).map((f: any) => ({
@@ -267,7 +298,7 @@ export const customerController = {
       transactions,
       complaints,
       prediction,
-      predictions: prediction, // Alias for frontend compatibility
+      predictions: prediction,
       riskDrivers,
       timeline
     });
@@ -275,7 +306,12 @@ export const customerController = {
 
   async getCustomerAiSummary(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
-    const customer = await Customer.findOne({ customerId: id });
+    const custRes = await query(
+      `SELECT customer_id AS "customerId", name, age, city, occupation, tenure_months AS "tenureMonths", credit_score AS "creditScore", state_id AS "stateId", branch_id AS "branchId"
+       FROM customers WHERE customer_id = $1 LIMIT 1`,
+      [id]
+    );
+    const customer = custRes.rows[0];
     if (!customer) {
       res.status(404).json({ success: false, error: "Customer not found" });
       return;
@@ -285,12 +321,16 @@ export const customerController = {
       return;
     }
 
-    const features = await CustomerFeatures.findOne({ customerId: id });
-    const prediction = features ? await mlClientService.predictChurn(features.toObject()) : null;
+    const featRes = await query(
+      `SELECT ${customerFeaturesSelect("cf")} FROM customer_features cf WHERE cf.customer_id = $1 LIMIT 1`,
+      [id]
+    );
+    const features = featRes.rows[0] || {};
+    const prediction = featRes.rows[0] ? await mlClientService.predictChurn(features) : null;
 
     const summary = await geminiService.generateCustomerInsight(
-      customer.toObject(),
-      features ? features.toObject() : {},
+      customer,
+      features,
       prediction || { churnProbability: 0.2, riskLevel: "LOW" }
     );
 
@@ -300,7 +340,12 @@ export const customerController = {
   async predictCustomerLive(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
     const { modelId, combinedModels } = req.body;
-    const customer = await Customer.findOne({ customerId: id }).select("customerId stateId branchId");
+    const custRes = await query<{ customerId: string; stateId: string | null; branchId: string | null }>(
+      `SELECT customer_id AS "customerId", state_id AS "stateId", branch_id AS "branchId"
+       FROM customers WHERE customer_id = $1 LIMIT 1`,
+      [id]
+    );
+    const customer = custRes.rows[0];
     if (!customer) {
       res.status(404).json({ success: false, error: "Customer not found" });
       return;
@@ -309,14 +354,19 @@ export const customerController = {
       res.status(403).json({ success: false, error: "Forbidden: Customer belongs to a branch outside your organizational scope." });
       return;
     }
-    const features = await CustomerFeatures.findOne({ customerId: id });
+
+    const featRes = await query(
+      `SELECT ${customerFeaturesSelect("cf")} FROM customer_features cf WHERE cf.customer_id = $1 LIMIT 1`,
+      [id]
+    );
+    const features = featRes.rows[0];
     if (!features) {
       res.status(404).json({ success: false, error: "Customer features not found" });
       return;
     }
 
     try {
-      const prediction = await mlClientService.predictChurn(features.toObject(), modelId, combinedModels);
+      const prediction = await mlClientService.predictChurn(features, modelId, combinedModels);
       const riskDrivers = prediction?.topRiskFactors
         ? [
             ...(prediction.topRiskFactors || []).map((f: any) => ({
@@ -334,6 +384,5 @@ export const customerController = {
     } catch (err: any) {
       res.status(400).json({ success: false, error: err.message });
     }
-  },
-
+  }
 };

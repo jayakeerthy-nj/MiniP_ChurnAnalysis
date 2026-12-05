@@ -1,7 +1,18 @@
 import { Request, Response } from "express";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
-import { Customer } from "../models/Customer.js";
+import { query } from "../config/db.js";
+import { buildOrgWhere } from "../db/mappers.js";
 import { resolveScopedFilter } from "../middleware/hierarchy.js";
+
+const SAMPLE_SELECT = `
+  cf.customer_id AS "customerId",
+  c.name AS "name",
+  cf.current_balance AS "currentBalance",
+  cf.predicted_risk_level AS "predictedRiskLevel",
+  cf.predicted_churn_prob AS "predictedChurnProb",
+  cf.unresolved_complaints AS "unresolvedComplaints",
+  cf.digital_usage_percentage AS "digitalUsagePercentage",
+  cf.number_of_products AS "numberOfProducts"
+`;
 
 export const recommendationController = {
   async getRecommendations(req: Request, res: Response): Promise<void> {
@@ -14,52 +25,40 @@ export const recommendationController = {
       res.status(403).json({ success: false, error: scoped.error });
       return;
     }
-    const orgFilter = scoped.filter;
 
-    // 1. Service Recovery Candidates: Churn risk > 65% AND unresolvedComplaints > 0
-    const serviceRecovery = await CustomerFeatures.find({
-      ...orgFilter,
-      predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] },
-      unresolvedComplaints: { $gt: 0 }
-    }).sort({ currentBalance: -1 }).limit(10);
-
-    // 2. High Balance RM Outreach: Balance > 500,000 AND risk >= HIGH
-    const rmOutreach = await CustomerFeatures.find({
-      ...orgFilter,
-      currentBalance: { $gte: 500000 },
-      predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] }
-    }).sort({ currentBalance: -1 }).limit(10);
-
-    // 3. Digital Engagement Campaign: Digital usage < 40% AND risk >= MEDIUM
-    const digitalCampaign = await CustomerFeatures.find({
-      ...orgFilter,
-      digitalUsagePercentage: { $lt: 40 },
-      predictedRiskLevel: { $in: ["MEDIUM", "HIGH", "CRITICAL"] }
-    }).sort({ transactionsPerMonth: 1 }).limit(10);
-
-    // 4. Product Expansion Defense: Products <= 2 AND risk >= HIGH
-    const productDefense = await CustomerFeatures.find({
-      ...orgFilter,
-      numberOfProducts: { $lte: 2 },
-      predictedRiskLevel: { $in: ["HIGH", "CRITICAL"] }
-    }).sort({ currentBalance: -1 }).limit(10);
-
-    // Helper to attach names
-    const enrich = async (items: any[]) => {
-      const cids = items.map((i) => i.customerId);
-      const custs = await Customer.find({ customerId: { $in: cids } });
-      const cMap = new Map(custs.map((c) => [c.customerId, c.name]));
-      return items.map((i) => ({
-        customerId: i.customerId,
-        name: cMap.get(i.customerId) || i.customerId,
-        currentBalance: i.currentBalance,
-        predictedRiskLevel: i.predictedRiskLevel,
-        predictedChurnProb: i.predictedChurnProb,
-        unresolvedComplaints: i.unresolvedComplaints,
-        digitalUsagePercentage: i.digitalUsagePercentage,
-        numberOfProducts: i.numberOfProducts
-      }));
+    const queryCohort = async (extraClauses: string[], orderBy: string) => {
+      const params: any[] = [];
+      const whereSql = buildOrgWhere(scoped.filter, "c", params, extraClauses);
+      const resRows = await query(
+        `SELECT ${SAMPLE_SELECT}
+         FROM customer_features cf
+         JOIN customers c ON c.customer_id = cf.customer_id
+         ${whereSql}
+         ORDER BY ${orderBy}
+         LIMIT 10`,
+        params
+      );
+      return resRows.rows;
     };
+
+    const [serviceRecovery, rmOutreach, digitalCampaign, productDefense] = await Promise.all([
+      queryCohort(
+        [`cf.predicted_risk_level IN ('HIGH', 'CRITICAL')`, `cf.unresolved_complaints > 0`],
+        `cf.current_balance DESC`
+      ),
+      queryCohort(
+        [`cf.current_balance >= 500000`, `cf.predicted_risk_level IN ('HIGH', 'CRITICAL')`],
+        `cf.current_balance DESC`
+      ),
+      queryCohort(
+        [`cf.digital_usage_percentage < 40`, `cf.predicted_risk_level IN ('MEDIUM', 'HIGH', 'CRITICAL')`],
+        `cf.transactions_per_month ASC`
+      ),
+      queryCohort(
+        [`cf.number_of_products <= 2`, `cf.predicted_risk_level IN ('HIGH', 'CRITICAL')`],
+        `cf.current_balance DESC`
+      )
+    ]);
 
     const recommendations = [
       {
@@ -72,7 +71,7 @@ export const recommendationController = {
         targetCount: serviceRecovery.length,
         action: "Assign Dedicated Resolution Specialist; waive disputed fees & schedule executive outreach call within 24 hours.",
         signals: ["Unresolved Complaints > 0", "Predicted Risk > 65%"],
-        sampleCustomers: await enrich(serviceRecovery.slice(0, 4))
+        sampleCustomers: serviceRecovery.slice(0, 4)
       },
       {
         id: "REC-02",
@@ -84,7 +83,7 @@ export const recommendationController = {
         targetCount: rmOutreach.length,
         action: "Schedule private banking consultation; offer preferential fixed deposit yields (+35 bps) and treasury advisory.",
         signals: ["Balance > ₹500,000", "Predicted Risk >= HIGH"],
-        sampleCustomers: await enrich(rmOutreach.slice(0, 4))
+        sampleCustomers: rmOutreach.slice(0, 4)
       },
       {
         id: "REC-03",
@@ -96,7 +95,7 @@ export const recommendationController = {
         targetCount: digitalCampaign.length,
         action: "Dispatch assisted mobile banking demo via WhatsApp; provide ₹500 cashback on first 3 UPI bill payments.",
         signals: ["Digital Adoption < 40%", "Low Login Frequency"],
-        sampleCustomers: await enrich(digitalCampaign.slice(0, 4))
+        sampleCustomers: digitalCampaign.slice(0, 4)
       },
       {
         id: "REC-04",
@@ -108,7 +107,7 @@ export const recommendationController = {
         targetCount: productDefense.length,
         action: "Pre-approved pre-qualified lifetime-free Platinum Credit Card or recurring deposit bundle with zero issuance charge.",
         signals: ["Products Held <= 2", "Tenure > 12 Months"],
-        sampleCustomers: await enrich(productDefense.slice(0, 4))
+        sampleCustomers: productDefense.slice(0, 4)
       }
     ];
 

@@ -17,8 +17,8 @@ if (fs.existsSync(localEnv)) {
 export const ENV = {
   PORT: parseInt(process.env.PORT || "5000", 10),
   NODE_ENV: process.env.NODE_ENV || "development",
-  MONGODB_URI: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/banking_churn_db",
-  FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:3000",
+  DATABASE_URL: process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:5433/banking_churn",
+  FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
   BACKEND_URL: process.env.BACKEND_URL || "http://localhost:5000",
   JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || "aegis_super_secret_access_jwt_key_2026",
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || "aegis_super_secret_refresh_jwt_key_2026",

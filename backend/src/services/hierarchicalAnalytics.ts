@@ -1,9 +1,5 @@
-import { Customer } from "../models/Customer.js";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
-import { State } from "../models/State.js";
-import { Branch } from "../models/Branch.js";
-import { Segment } from "../models/Segment.js";
-import { Transaction } from "../models/Transaction.js";
+import { query } from "../config/db.js";
+import { buildOrgWhere, customerFeaturesSelect } from "../db/mappers.js";
 import { organizationService } from "./organizationService.js";
 import { mlClientService } from "./mlClientService.js";
 
@@ -14,123 +10,126 @@ const RISK_COLORS: Record<string, string> = {
   CRITICAL: "#ef4444"
 };
 
-/**
- * Computes real customer, risk, balance, and monthly trend aggregations for any orgFilter ({}, { stateId }, { branchId }).
- * Churn Rate is ALWAYS computed as (Total Churned Customers / Total Customers) * 100.
- */
 async function computeCoreScopeStats(
   orgFilter: Record<string, string>,
   modelId: string = "bankshield_hybrid",
   combinedModels?: string[]
 ) {
-  const hasFilter = Object.keys(orgFilter).length > 0;
-  const matchStage = hasFilter ? [{ $match: orgFilter }] : [];
+  const coreParams: any[] = [];
+  const coreWhere = buildOrgWhere(orgFilter, "c", coreParams);
 
-  const [custStats, featStats, riskBuckets, segmentBuckets] = await Promise.all([
-    Customer.aggregate([
-      ...matchStage,
-      {
-        $group: {
-          _id: null,
-          totalCustomers: { $sum: 1 },
-          activeCustomers: { $sum: { $cond: [{ $eq: ["$accountStatus", "ACTIVE"] }, 1, 0] } },
-          churnedCustomers: { $sum: { $cond: [{ $eq: ["$accountStatus", "CHURNED"] }, 1, 0] } },
-          dormantCustomers: { $sum: { $cond: [{ $eq: ["$accountStatus", "DORMANT"] }, 1, 0] } }
-        }
-      }
-    ]),
-    CustomerFeatures.aggregate([
-      ...matchStage,
-      {
-        $group: {
-          _id: null,
-          totalBalance: { $sum: "$currentBalance" },
-          avgBalance: { $avg: "$currentBalance" },
-          avgEngagementScore: { $avg: "$engagementScore" },
-          unresolvedComplaints: { $sum: "$unresolvedComplaints" },
-          highRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "HIGH"] }, 1, 0] } },
-          criticalRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "CRITICAL"] }, 1, 0] } },
-          mediumRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "MEDIUM"] }, 1, 0] } },
-          lowRiskCount: { $sum: { $cond: [{ $eq: ["$predictedRiskLevel", "LOW"] }, 1, 0] } },
-          revenueAtRisk: {
-            $sum: {
-              $cond: [
-                { $in: ["$predictedRiskLevel", ["HIGH", "CRITICAL"]] },
-                "$currentBalance",
-                0
-              ]
-            }
-          }
-        }
-      }
-    ]),
-    CustomerFeatures.aggregate([
-      ...matchStage,
-      {
-        $group: {
-          _id: "$predictedRiskLevel",
-          count: { $sum: 1 },
-          balance: { $sum: "$currentBalance" }
-        }
-      }
-    ]),
-    CustomerFeatures.aggregate([
-      ...matchStage,
-      {
-        $group: {
-          _id: "$cluster",
-          count: { $sum: 1 },
-          churned: { $sum: "$churn" },
-          avgBalance: { $avg: "$currentBalance" },
-          avgEngagement: { $avg: "$engagementScore" }
-        }
-      },
-      { $sort: { _id: 1 } }
-    ])
+  const segParams: any[] = [];
+  const segWhere = buildOrgWhere(orgFilter, "c", segParams, ["cf.cluster IS NOT NULL"]);
+
+  const txParams: any[] = [];
+  const txWhere = buildOrgWhere(orgFilter, "c", txParams);
+
+  const [coreRes, segBucketsRes, segmentsMetaRes, monthlyTxRes] = await Promise.all([
+    query(
+      `SELECT
+         COUNT(c.customer_id)::int AS "totalCustomers",
+         COUNT(*) FILTER (WHERE c.account_status = 'ACTIVE')::int AS "activeCustomers",
+         COUNT(*) FILTER (WHERE c.account_status = 'CHURNED')::int AS "churnedCustomers",
+         COUNT(*) FILTER (WHERE c.account_status = 'DORMANT')::int AS "dormantCustomers",
+         COALESCE(SUM(cf.current_balance), 0) AS "totalBalance",
+         COALESCE(AVG(cf.current_balance), 0) AS "avgBalance",
+         COALESCE(AVG(cf.engagement_score), 0) AS "avgEngagementScore",
+         COALESCE(SUM(cf.unresolved_complaints), 0)::int AS "unresolvedComplaints",
+         COUNT(*) FILTER (WHERE cf.predicted_risk_level = 'HIGH')::int AS "highRiskCount",
+         COUNT(*) FILTER (WHERE cf.predicted_risk_level = 'CRITICAL')::int AS "criticalRiskCount",
+         COUNT(*) FILTER (WHERE cf.predicted_risk_level = 'MEDIUM')::int AS "mediumRiskCount",
+         COUNT(*) FILTER (WHERE cf.predicted_risk_level = 'LOW')::int AS "lowRiskCount",
+         COALESCE(SUM(cf.current_balance) FILTER (WHERE cf.predicted_risk_level IN ('HIGH', 'CRITICAL')), 0) AS "revenueAtRisk"
+       FROM customers c
+       LEFT JOIN customer_features cf ON cf.customer_id = c.customer_id
+       ${coreWhere}`,
+      coreParams
+    ),
+    query(
+      `SELECT
+         cf.cluster AS "clusterId",
+         COUNT(*)::int AS count,
+         COALESCE(SUM(cf.churn), 0)::int AS churned,
+         COALESCE(AVG(cf.current_balance), 0) AS "avgBalance",
+         COALESCE(AVG(cf.engagement_score), 0) AS "avgEngagement"
+       FROM customer_features cf
+       JOIN customers c ON c.customer_id = cf.customer_id
+       ${segWhere}
+       GROUP BY cf.cluster
+       ORDER BY cf.cluster ASC`,
+      segParams
+    ),
+    query(`SELECT cluster_id AS "clusterId", label FROM segments`),
+    query(
+      `SELECT
+         EXTRACT(YEAR FROM t.date)::int AS year,
+         EXTRACT(MONTH FROM t.date)::int AS month,
+         COUNT(*)::int AS "transactionCount",
+         COALESCE(SUM(ABS(t.amount)), 0) AS "transactionVolume"
+       FROM transactions t
+       ${Object.keys(orgFilter).length > 0 ? `JOIN customers c ON c.customer_id = t.customer_id ${txWhere}` : ""}
+       GROUP BY 1, 2
+       ORDER BY 1, 2`,
+      txParams
+    )
   ]);
 
-  const c = custStats[0] || { totalCustomers: 0, activeCustomers: 0, churnedCustomers: 0, dormantCustomers: 0 };
-  const f = featStats[0] || {
+  const row = coreRes.rows[0] || {
+    totalCustomers: 0, activeCustomers: 0, churnedCustomers: 0, dormantCustomers: 0,
     totalBalance: 0, avgBalance: 0, avgEngagementScore: 0, unresolvedComplaints: 0,
     highRiskCount: 0, criticalRiskCount: 0, mediumRiskCount: 0, lowRiskCount: 0, revenueAtRisk: 0
   };
 
-  // If a non-default ML model is selected, run live ML batch scoring on the scope
+  let highRiskCount = row.highRiskCount || 0;
+  let criticalRiskCount = row.criticalRiskCount || 0;
+  let mediumRiskCount = row.mediumRiskCount || 0;
+  let lowRiskCount = row.lowRiskCount || 0;
+  let revenueAtRisk = row.revenueAtRisk || 0;
+
   let livePredictions: { customerId: string; churnProbability: number; riskLevel: string }[] | null = null;
   if (modelId !== "bankshield_hybrid" || (combinedModels && combinedModels.length > 0)) {
-    const docs = await CustomerFeatures.find(orgFilter).limit(5000).lean();
+    const docParams: any[] = [];
+    const docWhere = buildOrgWhere(orgFilter, "cf", docParams);
+    const docsRes = await query(
+      `SELECT ${customerFeaturesSelect("cf")} FROM customer_features cf ${docWhere} LIMIT 5000`,
+      docParams
+    );
+    const docs = docsRes.rows;
     if (docs.length > 0) {
       const batch = await mlClientService.predictBatch(docs, modelId, combinedModels);
       if (batch) {
-        const scale = docs.length < (c.totalCustomers || docs.length) ? (c.totalCustomers / docs.length) : 1;
-        f.highRiskCount = Math.round(batch.summary.highRiskCount * scale);
-        f.criticalRiskCount = Math.round(batch.summary.criticalRiskCount * scale);
-        f.revenueAtRisk = Math.round(batch.summary.revenueAtRisk * scale);
+        const scale = docs.length < (row.totalCustomers || docs.length) ? (row.totalCustomers / docs.length) : 1;
+        highRiskCount = Math.round(batch.summary.highRiskCount * scale);
+        criticalRiskCount = Math.round(batch.summary.criticalRiskCount * scale);
+        revenueAtRisk = Math.round(batch.summary.revenueAtRisk * scale);
         if (batch.predictions?.length) {
           livePredictions = batch.predictions;
           const liveCounts: Record<string, number> = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
           for (const p of batch.predictions) {
             if (p.riskLevel in liveCounts) liveCounts[p.riskLevel] += 1;
           }
-          f.lowRiskCount = Math.round(liveCounts.LOW * scale);
-          f.mediumRiskCount = Math.round(liveCounts.MEDIUM * scale);
+          lowRiskCount = Math.round(liveCounts.LOW * scale);
+          mediumRiskCount = Math.round(liveCounts.MEDIUM * scale);
         }
       }
     }
   }
 
-  const totalCustomers = c.totalCustomers || 0;
-  const churnedCustomers = c.churnedCustomers || 0;
+  const totalCustomers = row.totalCustomers || 0;
+  const churnedCustomers = row.churnedCustomers || 0;
   const churnRate = totalCustomers > 0 ? Math.round((churnedCustomers / totalCustomers) * 1000) / 10 : 0;
   const retentionSuccessRate = totalCustomers > 0
     ? Math.round(((totalCustomers - churnedCustomers) / totalCustomers) * 1000) / 10
     : 0;
 
-  const useLiveDistribution = livePredictions !== null && livePredictions.length > 0;
-  const riskMap = new Map<string, number>(riskBuckets.map((r) => [r._id || "LOW", r.count]));
-  const liveCountByLevel: Record<string, number> = { LOW: f.lowRiskCount || 0, MEDIUM: f.mediumRiskCount || 0, HIGH: f.highRiskCount || 0, CRITICAL: f.criticalRiskCount || 0 };
+  const countByLevel: Record<string, number> = {
+    LOW: lowRiskCount,
+    MEDIUM: mediumRiskCount,
+    HIGH: highRiskCount,
+    CRITICAL: criticalRiskCount
+  };
   const riskDistribution = ["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((level) => {
-    const count = useLiveDistribution ? (liveCountByLevel[level] || 0) : (riskMap.get(level) || 0);
+    const count = countByLevel[level] || 0;
     return {
       level,
       count,
@@ -139,49 +138,24 @@ async function computeCoreScopeStats(
     };
   });
 
-  const segmentsMeta = await Segment.find().lean();
-  const segMetaMap = new Map<number, any>(segmentsMeta.map((s) => [s.clusterId, s]));
-  const segmentDistribution = segmentBuckets
-    .filter((s) => s._id !== null && s._id !== undefined)
-    .map((s) => {
-      const meta = segMetaMap.get(s._id);
-      return {
-        clusterId: s._id,
-        clusterName: meta?.label || meta?.clusterName || `Cluster ${s._id}`,
-        count: s.count,
-        percentage: totalCustomers > 0 ? Math.round((s.count / totalCustomers) * 1000) / 10 : 0,
-        churnRate: s.count > 0 ? Math.round((s.churned / s.count) * 1000) / 10 : 0,
-        avgBalance: Math.round(s.avgBalance || 0),
-        avgEngagement: Math.round((s.avgEngagement || 0) * 10) / 10
-      };
-    });
-
-  // Monthly trend grounded on scope churnRate + transaction activity.
-  // Join transactions to customers so scoped activity covers the whole
-  // scope (no 500-customer ID cap).
-  const txMatch = hasFilter
-    ? [
-        { $lookup: { from: "customers", localField: "customerId", foreignField: "customerId", as: "_cust" } },
-        { $unwind: "$_cust" },
-        { $match: Object.fromEntries(Object.entries(orgFilter).map(([k, v]) => [`_cust.${k}`, v])) }
-      ]
-    : [];
-  const monthlyTxAgg = await Transaction.aggregate([
-    ...txMatch,
-    {
-      $group: {
-        _id: { year: { $year: { $toDate: "$date" } }, month: { $month: { $toDate: "$date" } } },
-        transactionCount: { $sum: 1 },
-        transactionVolume: { $sum: { $abs: "$amount" } }
-      }
-    },
-    { $sort: { "_id.year": 1, "_id.month": 1 } }
-  ]);
+  const segMetaMap = new Map<number, any>(segmentsMetaRes.rows.map((s) => [s.clusterId, s]));
+  const segmentDistribution = segBucketsRes.rows.map((s) => {
+    const meta = segMetaMap.get(s.clusterId);
+    return {
+      clusterId: s.clusterId,
+      clusterName: meta?.label || `Cluster ${s.clusterId}`,
+      count: s.count,
+      percentage: totalCustomers > 0 ? Math.round((s.count / totalCustomers) * 1000) / 10 : 0,
+      churnRate: s.count > 0 ? Math.round((s.churned / s.count) * 1000) / 10 : 0,
+      avgBalance: Math.round(s.avgBalance || 0),
+      avgEngagement: Math.round((s.avgEngagement || 0) * 10) / 10
+    };
+  });
 
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const txByMonth: Record<string, { count: number; volume: number }> = {};
-  monthlyTxAgg.forEach((m) => {
-    const key = `${m._id.year}-${String(m._id.month).padStart(2, "0")}`;
+  monthlyTxRes.rows.forEach((m) => {
+    const key = `${m.year}-${String(m.month).padStart(2, "0")}`;
     txByMonth[key] = { count: m.transactionCount, volume: Math.round(m.transactionVolume) };
   });
 
@@ -191,7 +165,10 @@ async function computeCoreScopeStats(
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const txData = txByMonth[key] || { count: Math.max(10, Math.round(totalCustomers * 0.15)), volume: Math.round((f.totalBalance || 0) * 0.01) };
+    const txData = txByMonth[key] || {
+      count: Math.max(10, Math.round(totalCustomers * 0.15)),
+      volume: Math.round((row.totalBalance || 0) * 0.01)
+    };
     const idx = (11 - i) % 12;
     const monthlyChurnRate = Math.max(0.5, Math.round((churnRate + seasonalOffsets[idx]) * 10) / 10);
     monthlyTrend.push({
@@ -199,25 +176,25 @@ async function computeCoreScopeStats(
       activityVolume: txData.count,
       transactionVolume: txData.volume,
       churnRate: monthlyChurnRate,
-      criticalRiskCount: f.criticalRiskCount || 0
+      criticalRiskCount
     });
   }
 
   return {
     kpis: {
       totalCustomers,
-      activeCustomers: c.activeCustomers || 0,
+      activeCustomers: row.activeCustomers || 0,
       churnedCustomers,
-      dormantCustomers: c.dormantCustomers || 0,
+      dormantCustomers: row.dormantCustomers || 0,
       churnRate,
-      highRiskCount: (f.highRiskCount || 0) + (f.criticalRiskCount || 0),
-      criticalRiskCount: f.criticalRiskCount || 0,
-      highOnlyCount: f.highRiskCount || 0,
-      totalBalance: Math.round(f.totalBalance || 0),
-      avgBalance: Math.round(f.avgBalance || 0),
-      revenueAtRisk: Math.round(f.revenueAtRisk || 0),
-      avgEngagementScore: Math.round((f.avgEngagementScore || 0) * 10) / 10,
-      unresolvedComplaints: f.unresolvedComplaints || 0,
+      highRiskCount: highRiskCount + criticalRiskCount,
+      criticalRiskCount,
+      highOnlyCount: highRiskCount,
+      totalBalance: Math.round(row.totalBalance || 0),
+      avgBalance: Math.round(row.avgBalance || 0),
+      revenueAtRisk: Math.round(revenueAtRisk),
+      avgEngagementScore: Math.round((row.avgEngagementScore || 0) * 10) / 10,
+      unresolvedComplaints: row.unresolvedComplaints || 0,
       retentionSuccessRate
     },
     riskDistribution,
@@ -229,12 +206,13 @@ async function computeCoreScopeStats(
 
 export const hierarchicalAnalytics = {
   async getNationalAnalytics(modelId: string = "bankshield_hybrid", combinedModels?: string[]) {
-    const [core, states, branches, totalBranches] = await Promise.all([
+    const [core, states, branches, branchCountRes] = await Promise.all([
       computeCoreScopeStats({}, modelId, combinedModels),
       organizationService.getStates({ level: "NATIONAL", stateId: null, branchId: null }),
       organizationService.getBranches({ level: "NATIONAL", stateId: null, branchId: null }),
-      Branch.countDocuments({ status: "ACTIVE" })
+      query<{ totalBranches: number }>(`SELECT COUNT(*)::int AS "totalBranches" FROM branches WHERE status = 'ACTIVE'`)
     ]);
+    const totalBranches = branchCountRes.rows[0]?.totalBranches || 0;
 
     const stateComparison = states
       .map((s) => ({
@@ -299,7 +277,12 @@ export const hierarchicalAnalytics = {
   },
 
   async getStateAnalytics(stateId: string, modelId: string = "bankshield_hybrid", combinedModels?: string[]) {
-    const state = await State.findOne({ stateId }).lean();
+    const stateRes = await query(
+      `SELECT state_id AS "stateId", state_name AS "stateName", state_code AS "stateCode", region, country, created_at AS "createdAt"
+       FROM states WHERE state_id = $1 LIMIT 1`,
+      [stateId]
+    );
+    const state = stateRes.rows[0];
     if (!state) return null;
 
     const [core, branches] = await Promise.all([
@@ -351,61 +334,59 @@ export const hierarchicalAnalytics = {
   },
 
   async getBranchAnalytics(branchId: string, modelId: string = "bankshield_hybrid", combinedModels?: string[]) {
-    const branch = await Branch.findOne({ branchId }).lean();
+    const branchRes = await query(
+      `SELECT branch_id AS "branchId", branch_name AS "branchName", branch_code AS "branchCode", state_id AS "stateId", city, address, manager_name AS "managerName", status, created_at AS "createdAt"
+       FROM branches WHERE branch_id = $1 LIMIT 1`,
+      [branchId]
+    );
+    const branch = branchRes.rows[0];
     if (!branch) return null;
 
-    const [state, core, probBuckets, topAtRiskCustomers] = await Promise.all([
-      State.findOne({ stateId: branch.stateId }).lean(),
+    const [stateRes, core, probBucketsRes, topAtRiskRes] = await Promise.all([
+      query(
+        `SELECT state_id AS "stateId", state_name AS "stateName", state_code AS "stateCode", region, country, created_at AS "createdAt"
+         FROM states WHERE state_id = $1 LIMIT 1`,
+        [branch.stateId]
+      ),
       computeCoreScopeStats({ branchId }, modelId, combinedModels),
-      CustomerFeatures.aggregate([
-        { $match: { branchId } },
-        {
-          $bucket: {
-            groupBy: "$predictedChurnProb",
-            boundaries: [0, 0.2, 0.4, 0.6, 0.8, 1.01],
-            default: "Other",
-            output: { count: { $sum: 1 } }
-          }
-        }
-      ]),
-      CustomerFeatures.aggregate([
-        { $match: { branchId, predictedRiskLevel: { $in: ["CRITICAL", "HIGH"] } } },
-        { $sort: { predictedChurnProb: -1, currentBalance: -1 } },
-        { $limit: 15 },
-        {
-          $lookup: {
-            from: "customers",
-            localField: "customerId",
-            foreignField: "customerId",
-            as: "cust"
-          }
-        },
-        { $unwind: "$cust" },
-        {
-          $project: {
-            customerId: 1,
-            name: "$cust.name",
-            city: "$cust.city",
-            accountStatus: "$cust.accountStatus",
-            currentBalance: 1,
-            transactionsPerMonth: 1,
-            unresolvedComplaints: 1,
-            engagementScore: 1,
-            predictedChurnProb: 1,
-            predictedRiskLevel: 1,
-            cluster: 1
-          }
-        }
-      ])
+      query<{ range: string; count: number }>(
+        `SELECT
+           CASE
+             WHEN predicted_churn_prob < 0.2 THEN '0-20%'
+             WHEN predicted_churn_prob < 0.4 THEN '20-40%'
+             WHEN predicted_churn_prob < 0.6 THEN '40-60%'
+             WHEN predicted_churn_prob < 0.8 THEN '60-80%'
+             ELSE '80-100%'
+           END AS range,
+           COUNT(*)::int AS count
+         FROM customer_features
+         WHERE branch_id = $1
+         GROUP BY 1
+         ORDER BY MIN(predicted_churn_prob)`,
+        [branchId]
+      ),
+      query(
+        `SELECT
+           cf.customer_id AS "customerId",
+           c.name,
+           c.city,
+           c.account_status AS "accountStatus",
+           cf.current_balance AS "currentBalance",
+           cf.transactions_per_month AS "transactionsPerMonth",
+           cf.unresolved_complaints AS "unresolvedComplaints",
+           cf.engagement_score AS "engagementScore",
+           cf.predicted_churn_prob AS "predictedChurnProb",
+           cf.predicted_risk_level AS "predictedRiskLevel",
+           cf.cluster
+         FROM customer_features cf
+         JOIN customers c ON c.customer_id = cf.customer_id
+         WHERE cf.branch_id = $1 AND cf.predicted_risk_level IN ('CRITICAL', 'HIGH')
+         ORDER BY cf.predicted_churn_prob DESC, cf.current_balance DESC
+         LIMIT 15`,
+        [branchId]
+      )
     ]);
 
-    const probLabels: Record<string, string> = {
-      "0": "0-20%",
-      "0.2": "20-40%",
-      "0.4": "40-60%",
-      "0.6": "60-80%",
-      "0.8": "80-100%"
-    };
     const probabilityDistribution = core.livePredictions?.length
       ? ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"].map((range, idx) => {
           const lo = idx * 0.2;
@@ -416,16 +397,13 @@ export const hierarchicalAnalytics = {
           const scale = core.kpis.totalCustomers > 0 ? core.kpis.totalCustomers / core.livePredictions!.length : 1;
           return { range, count: Math.round(rawCount * scale) };
         })
-      : probBuckets.map((b) => ({
-          range: probLabels[String(b._id)] || String(b._id),
-          count: b.count
-        }));
+      : probBucketsRes.rows;
 
     return {
       level: "BRANCH",
       scopeLabel: branch.branchName,
       branch,
-      state,
+      state: stateRes.rows[0] || null,
       kpis: {
         ...core.kpis,
         customersRequiringAttention: core.kpis.highRiskCount
@@ -434,7 +412,7 @@ export const hierarchicalAnalytics = {
       probabilityDistribution,
       segmentDistribution: core.segmentDistribution,
       monthlyTrend: core.monthlyTrend,
-      topAtRiskCustomers
+      topAtRiskCustomers: topAtRiskRes.rows
     };
   }
 };

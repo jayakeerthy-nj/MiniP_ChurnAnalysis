@@ -1,99 +1,93 @@
-import mongoose from "mongoose";
-import { connectDB } from "../config/db.js";
-import { State } from "../models/State.js";
-import { Branch } from "../models/Branch.js";
-import { Customer } from "../models/Customer.js";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
-import { User } from "../models/User.js";
+import { connectDB, disconnectDB, query } from "../config/db.js";
 import { STATES_SEED, buildBranchesSeed, assignCustomersToHierarchy } from "./organizationData.js";
 
 /**
- * Idempotent migration & backfill script:
- * - Upserts 5 States and 100 Branches
- * - Assigns stateId and branchId to any Customer / CustomerFeatures missing them
- * - Ensures existing Users have hierarchyLevel set
+ * Idempotent PostgreSQL migration & hierarchy backfill script.
  */
 async function migrateHierarchy() {
-  console.log("🔄 Starting hierarchical banking migration/backfill...");
+  console.log("🔄 Starting PostgreSQL hierarchical banking migration/backfill...");
   await connectDB();
 
   for (const st of STATES_SEED) {
-    await State.updateOne({ stateId: st.stateId }, { $setOnInsert: st }, { upsert: true });
+    await query(
+      `INSERT INTO states (state_id, state_name, state_code, region, country)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (state_id) DO NOTHING`,
+      [st.stateId, st.stateName, st.stateCode, st.region, st.country || "India"]
+    );
   }
+
   const branchesSeed = buildBranchesSeed();
-  for (const { churnWeight, ...br } of branchesSeed) {
-    await Branch.updateOne({ branchId: br.branchId }, { $setOnInsert: br }, { upsert: true });
+  for (const { churnWeight: _cw, ...br } of branchesSeed) {
+    await query(
+      `INSERT INTO branches (branch_id, branch_name, branch_code, state_id, city, address, manager_name, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (branch_id) DO NOTHING`,
+      [br.branchId, br.branchName, br.branchCode, br.stateId, br.city, br.address, br.managerName, br.status]
+    );
   }
   console.log(`✅ Ensured ${STATES_SEED.length} states and ${branchesSeed.length} branches exist.`);
 
-  const customersMissingOrg = await Customer.find({
-    $or: [{ stateId: { $exists: false } }, { branchId: { $exists: false } }, { stateId: null }, { branchId: null }]
-  }).select("customerId city accountStatus");
-
-  if (customersMissingOrg.length > 0) {
-    const featuresList = await CustomerFeatures.find({
-      customerId: { $in: customersMissingOrg.map((c) => c.customerId) }
-    }).select("customerId churn predictedRiskLevel");
-
-    const churnMap = new Map<string, boolean>(
-      featuresList.map((f) => [f.customerId, f.churn === 1 || f.predictedRiskLevel === "CRITICAL"])
-    );
-    const assignments = assignCustomersToHierarchy(customersMissingOrg, branchesSeed, churnMap);
-
-    const custOps = [];
-    const featOps = [];
-    for (const c of customersMissingOrg) {
-      const org = assignments.get(c.customerId);
-      if (!org) continue;
-      custOps.push({
-        updateOne: {
-          filter: { customerId: c.customerId },
-          update: { $set: { stateId: org.stateId, branchId: org.branchId } }
-        }
-      });
-      featOps.push({
-        updateOne: {
-          filter: { customerId: c.customerId },
-          update: { $set: { stateId: org.stateId, branchId: org.branchId } }
-        }
-      });
-    }
-
-    if (custOps.length > 0) await Customer.bulkWrite(custOps);
-    if (featOps.length > 0) await CustomerFeatures.bulkWrite(featOps);
-    console.log(`✅ Backfilled organizational hierarchy on ${custOps.length} customers & feature records.`);
-  } else {
-    // Also ensure CustomerFeatures without stateId/branchId get synced from Customer
-    const featsMissing = await CustomerFeatures.find({
-      $or: [{ stateId: { $exists: false } }, { branchId: { $exists: false } }, { stateId: null }, { branchId: null }]
-    }).select("customerId");
-
-    if (featsMissing.length > 0) {
-      const custs = await Customer.find({
-        customerId: { $in: featsMissing.map((f) => f.customerId) }
-      }).select("customerId stateId branchId");
-      const ops = custs
-        .filter((c) => c.stateId && c.branchId)
-        .map((c) => ({
-          updateOne: {
-            filter: { customerId: c.customerId },
-            update: { $set: { stateId: c.stateId, branchId: c.branchId } }
-          }
-        }));
-      if (ops.length > 0) await CustomerFeatures.bulkWrite(ops);
-      console.log(`✅ Synced organizational hierarchy on ${ops.length} feature records.`);
-    } else {
-      console.log("✅ All Customer and CustomerFeatures records already have organizational assignments.");
-    }
-  }
-
-  // Ensure existing users have hierarchyLevel
-  await User.updateMany(
-    { hierarchyLevel: { $exists: false } },
-    { $set: { hierarchyLevel: "NATIONAL" } }
+  const missingCustRes = await query<{ customerId: string; city: string; accountStatus: string }>(
+    `SELECT customer_id AS "customerId", city, account_status AS "accountStatus"
+     FROM customers WHERE state_id IS NULL OR branch_id IS NULL`
   );
 
-  await mongoose.disconnect();
+  if (missingCustRes.rows.length > 0) {
+    const featRes = await query<{ customerId: string; churn: number; predictedRiskLevel: string | null }>(
+      `SELECT customer_id AS "customerId", churn, predicted_risk_level AS "predictedRiskLevel"
+       FROM customer_features WHERE customer_id = ANY($1::text[])`,
+      [missingCustRes.rows.map((c) => c.customerId)]
+    );
+    const churnMap = new Map<string, boolean>(
+      featRes.rows.map((f) => [f.customerId, f.churn === 1 || f.predictedRiskLevel === "CRITICAL"])
+    );
+    const assignments = assignCustomersToHierarchy(missingCustRes.rows, branchesSeed, churnMap);
+
+    const cids: string[] = [];
+    const sids: string[] = [];
+    const bids: string[] = [];
+    for (const c of missingCustRes.rows) {
+      const org = assignments.get(c.customerId);
+      if (!org) continue;
+      cids.push(c.customerId);
+      sids.push(org.stateId);
+      bids.push(org.branchId);
+    }
+
+    if (cids.length > 0) {
+      await query(
+        `UPDATE customers AS c SET state_id = v.state_id, branch_id = v.branch_id
+         FROM UNNEST($1::text[], $2::text[], $3::text[]) AS v(customer_id, state_id, branch_id)
+         WHERE c.customer_id = v.customer_id`,
+        [cids, sids, bids]
+      );
+      await query(
+        `UPDATE customer_features AS cf SET state_id = v.state_id, branch_id = v.branch_id
+         FROM UNNEST($1::text[], $2::text[], $3::text[]) AS v(customer_id, state_id, branch_id)
+         WHERE cf.customer_id = v.customer_id`,
+        [cids, sids, bids]
+      );
+      console.log(`✅ Backfilled organizational hierarchy on ${cids.length} customers & feature records.`);
+    }
+  } else {
+    const synced = await query(
+      `UPDATE customer_features cf
+       SET state_id = c.state_id, branch_id = c.branch_id
+       FROM customers c
+       WHERE cf.customer_id = c.customer_id
+         AND (cf.state_id IS NULL OR cf.branch_id IS NULL)
+         AND c.state_id IS NOT NULL AND c.branch_id IS NOT NULL`
+    );
+    console.log(
+      synced.rowCount && synced.rowCount > 0
+        ? `✅ Synced organizational hierarchy on ${synced.rowCount} feature records.`
+        : "✅ All Customer and CustomerFeatures records already have organizational assignments."
+    );
+  }
+
+  await query(`UPDATE users SET hierarchy_level = 'NATIONAL' WHERE hierarchy_level IS NULL`);
+  await disconnectDB();
   console.log("🎉 Migration complete.");
 }
 

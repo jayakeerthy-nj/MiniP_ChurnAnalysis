@@ -43,9 +43,9 @@ The predictive core runs **BankShield-Hybrid**: a 5-fold stratified stacking ens
 ## 2. Tech Stack
 
 - **Frontend**: React 18 + JavaScript (JSX) + Vite 8 + Tailwind CSS + Framer Motion + Recharts + Lucide React (Dev: `5173`, Docker/Nginx: `3001:3000`)
-- **Backend**: Node.js + Express + TypeScript + Mongoose + JWT + Zod (Dev: `5000`/`5001`, Docker: `5001:5000`)
+- **Backend**: Node.js + Express + TypeScript + `pg` (node-postgres) + JWT + Zod + Multer (Dev: `5000`, Docker: `5001:5000`)
 - **ML Service**: Python 3.9+ + FastAPI + XGBoost + CatBoost + LightGBM + Scikit-Learn + SHAP (Dev: `8000`, Docker: `8001:8000`)
-- **Database**: MongoDB / MongoDB Atlas (`State`, `Branch`, `User`, `Customer`, `CustomerFeatures`, `Account`, `Transaction`, `Complaint`, `DigitalInteraction`, `Prediction`, `Segment`, `ModelVersion`, `AuditLog`)
+- **Database**: PostgreSQL 16 (`states`, `branches`, `users`, `customers`, `customer_features`, `accounts`, `transactions`, `complaints`, `digital_interactions`, `predictions`, `segments`, `model_versions`, `audit_logs`) (Docker host port: `5433:5432`)
 - **AI Synthesis**: Google Gemini API (backend-only with rule-based fallback)
 
 ---
@@ -53,7 +53,7 @@ The predictive core runs **BankShield-Hybrid**: a 5-fold stratified stacking ens
 ## 3. Repository Structure
 
 ```
-miniP/
+MiniP_ChurnAnalysis/
 ├── frontend/
 │   ├── public/                   # favicon.svg (cmd. mark), architecture.html
 │   ├── src/
@@ -62,27 +62,28 @@ miniP/
 │   │   │   ├── hierarchy/        # HierarchyMetricsGrid
 │   │   │   ├── layout/           # Sidebar, Header, HierarchyBreadcrumb, PageHeader
 │   │   │   ├── motion/           # ScrollPrimitives (ScrollProgressBar, Perspective3DShowcase, FloatingScrollNav)
-│   │   │   ├── dashboard/        # KPIGrid, RiskOverview, ChurnTrend, HighRiskCustomers, QuickActions
+│   │   │   ├── dashboard/        # KPIGrid, RiskOverview, ChurnTrend, CriticalRiskTrend, HighRiskCustomers, QuickActions
 │   │   │   ├── customers/        # CustomerTable, CustomerCard, CustomerRiskBadge
-│   │   │   ├── charts/           # ChurnChart, RiskChart, SegmentChart, EngagementChart
-│   │   │   └── ui/               # button, card, badge, Modal, Table, Loading
+│   │   │   ├── charts/           # SegmentChart
+│   │   │   └── ui/               # button, card, badge, Table, Loading, radial-orbital-timeline
 │   │   ├── pages/                # Landing, Login, Dashboard, NationalDashboard, StateDashboard, BranchDashboard,
 │   │   │                         # StatesDirectory, BranchesDirectory, Customers, CustomerDetail, Segments,
 │   │   │                         # Risk, ChurnAnalytics, Recommendations, Simulator, Reports, Admin
 │   │   ├── context/              # AuthContext, ModelContext
-│   │   └── services/api.js       # Axios API client (with organizationApi & analyticsApi)
+│   │   └── services/api.js       # Axios API client (authApi, customerApi, analyticsApi, organizationApi, etc.)
 │   ├── nginx.conf                # Production SPA + /api reverse proxy
 │   └── Dockerfile
 ├── backend/
 │   ├── src/
-│   │   ├── config/               # env.ts, db.ts
+│   │   ├── config/               # env.ts, db.ts (PostgreSQL pool & schema bootstrap)
+│   │   ├── db/                   # schema.sql, mappers.ts
 │   │   ├── middleware/           # auth.ts, rbac.ts, hierarchy.ts, audit.ts, errorHandler.ts
-│   │   ├── models/               # State, Branch, User, Customer, CustomerFeatures, Account, etc.
 │   │   ├── services/             # analyticsService, hierarchicalAnalytics, organizationService, mlClientService, geminiService
 │   │   ├── controllers/          # auth, organization, analytics, customer, recommendation, simulator, report, admin
-│   │   ├── routes/               # Express route modules
+│   │   ├── routes/               # Express route modules (wrapped with asyncHandler)
 │   │   ├── scripts/              # organizationData.ts, seed.ts, migrateHierarchy.ts
-│   │   └── tests/                # hierarchy.test.ts (unit/RBAC), api.test.ts (MongoDB integration)
+│   │   ├── utils/                # asyncHandler.ts
+│   │   └── tests/                # hierarchy.test.ts (unit/RBAC), api.test.ts (PostgreSQL integration)
 │   └── Dockerfile
 ├── ml-service/
 │   ├── app/                      # FastAPI app (main.py) & feature pipeline
@@ -90,11 +91,11 @@ miniP/
 │   ├── training/                 # train.py
 │   ├── data_generator.py         # Neutral 25,000-account hierarchical dataset generator
 │   ├── score_dataset.py          # Vectorized ML scoring across data/customerFeatures.json
-│   ├── tests/test_ml.py          # 15 pytest specs
+│   ├── tests/test_ml.py          # 18 pytest specs
 │   └── Dockerfile
-├── data/                         # 25k synthetic dataset (~50 MB on disk, <400 MB Atlas budget)
+├── data/                         # 25k synthetic dataset (~47 MB JSON/CSV)
 ├── docker-compose.yml
-├── decisions.md
+├── DESIGN.md
 └── rules.md
 ```
 
@@ -102,7 +103,7 @@ miniP/
 
 ## 4. Hierarchy-Aware RBAC & Demo Accounts
 
-Organizational scope is resolved server-side from the authenticated user's JWT (`resolveHierarchyScope`) and enforced across analytics, customers, CSV exports, simulations, and AI summaries:
+Organizational scope is resolved server-side from the authenticated user's JWT (`resolveHierarchyScope`) and enforced across analytics, customers, CSV exports, simulations, and AI summaries (`requireRole(["ADMIN", "ANALYST"])` on `/segments` and `/simulator`):
 
 | Profile | Email | Password | Role | Hierarchy Level | Scope |
 |---|---|---|---|---|---|
@@ -115,22 +116,44 @@ Organizational scope is resolved server-side from the authenticated user's JWT (
 
 ---
 
-## 5. Setup & Running
+## 5. Prerequisites
 
-### Local Development
+- **Node.js** v20+ and `npm`
+- **Python** 3.9+ (with `ml-service/venv` or `pip install -r ml-service/requirements.txt`)
+- **PostgreSQL 16** (either local Postgres or Docker via `docker compose up -d postgres`)
+
+---
+
+## 6. Setup & Running
+
+### Option A: Local Development (with PostgreSQL in Docker)
+
 ```bash
+# 1. Install Node dependencies (root, backend, frontend)
 npm run install:all
+
+# 2. Set up Python virtual environment for ML service (first time only)
+python3 -m venv ml-service/venv
+ml-service/venv/bin/pip install -r ml-service/requirements.txt
+
+# 3. Configure environment files
 cp .env.example .env
+cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 
-# Seed 5 states, 100 branches, 7 demo users, and 25,000 ML-scored accounts
+# 4. Start PostgreSQL 16 container (exposes port 5433 -> 5432)
+docker compose up -d postgres
+
+# 5. Create tables & seed 5 states, 100 branches, 7 demo users, and 25,000 ML-scored accounts
 npm run seed
 
-# Start ML Service (8000), Backend (5000/5001), and Frontend (5173)
+# 6. Start ML Service (8000), Backend API (5000), and Frontend (5173)
 npm run dev
 ```
 
-To backfill an existing database without wiping it:
+Open **http://localhost:5173** in your browser.
+
+To backfill an existing PostgreSQL database without wiping it:
 ```bash
 npm --prefix backend run migrate:hierarchy
 ```
@@ -138,22 +161,32 @@ npm --prefix backend run migrate:hierarchy
 To regenerate the 25,000-account dataset and re-score with trained ML models:
 ```bash
 ml-service/venv/bin/python3 ml-service/data_generator.py
+ml-service/venv/bin/python3 ml-service/score_dataset.py
 ```
 
-### Docker Compose
+### Option B: Full Docker Compose Stack
+
 ```bash
+# 1. Build and start PostgreSQL, ML Service, Backend, and Frontend
 docker compose up --build -d
-# Frontend: http://localhost:3001
-# Backend:  http://localhost:5001/api/health
-# ML:       http://localhost:8001/health
+
+# 2. Seed PostgreSQL inside the running backend container (first run)
+docker compose exec backend node dist/scripts/seed.js
 ```
+
+Service URLs in Docker Compose:
+- **Frontend**: http://localhost:3001
+- **Backend API**: http://localhost:5001/api/health
+- **ML Service**: http://localhost:8001/health
+- **PostgreSQL**: `localhost:5433` (DB: `banking_churn`, user: `postgres`)
 
 ---
 
-## 6. Build & Verification
+## 7. Build & Verification
+
 ```bash
-npm run build                        # TypeScript (backend) + Vite (frontend)
+npm run build                        # TypeScript + schema.sql copy (backend) + Vite (frontend)
 npm --prefix backend run test:unit   # Hierarchy & RBAC unit tests (7 tests)
-npm run test:ml                      # ML service pytest suite (15 tests)
-npm run test:backend                 # Live MongoDB integration suite
+npm run test:ml                      # ML service pytest suite (18 tests)
+npm run test:backend                 # Live PostgreSQL integration suite (5 tests)
 ```

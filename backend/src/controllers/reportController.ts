@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import { Customer } from "../models/Customer.js";
-import { CustomerFeatures } from "../models/CustomerFeatures.js";
+import { query } from "../config/db.js";
+import { buildOrgWhere } from "../db/mappers.js";
 import { analyticsService } from "../services/analyticsService.js";
 import { logAudit } from "../middleware/audit.js";
 import { resolveScopedFilter } from "../middleware/hierarchy.js";
@@ -22,36 +22,48 @@ export const reportController = {
       return `"${str}"`;
     };
 
+    const params: any[] = [];
+    const whereSql = buildOrgWhere(scoped.filter, "c", params);
+    const result = await query(
+      `SELECT
+         c.customer_id AS "customerId",
+         c.name,
+         c.city,
+         c.state_id AS "stateId",
+         c.branch_id AS "branchId",
+         c.age,
+         c.income,
+         c.credit_score AS "creditScore",
+         c.tenure_months AS "tenureMonths",
+         COALESCE(cf.current_balance, 0) AS "currentBalance",
+         COALESCE(cf.number_of_products, 1) AS "numberOfProducts",
+         COALESCE(cf.transactions_per_month, 0) AS "transactionsPerMonth",
+         COALESCE(cf.engagement_score, 50) AS "engagementScore",
+         COALESCE(cf.predicted_risk_level, 'MEDIUM') AS "predictedRiskLevel",
+         COALESCE(cf.predicted_churn_prob, 0.3) AS "predictedChurnProb"
+       FROM customers c
+       LEFT JOIN customer_features cf ON cf.customer_id = c.customer_id
+       ${whereSql}
+       ORDER BY c.customer_id ASC`,
+      params
+    );
+
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", "attachment; filename=Customer_Risk_Report.csv");
     res.write("Customer ID,Name,City,State ID,Branch ID,Age,Income,Credit Score,Tenure Months,Balance,Products,Transactions/Mo,Engagement Score,Risk Level,Churn Probability\n");
 
-    // Stream all scoped customers in batches (no silent 500-row cap).
-    let recordCount = 0;
-    let batch: any[] = [];
-    const flushBatch = async () => {
-      if (!batch.length) return;
-      const features = await CustomerFeatures.find({ customerId: { $in: batch.map((c) => c.customerId) } }).lean();
-      const fMap = new Map(features.map((f) => [f.customerId, f]));
-      for (const c of batch) {
-        const f = fMap.get(c.customerId);
-        res.write(`${escapeCsv(c.customerId)},${escapeCsv(c.name)},${escapeCsv(c.city)},${escapeCsv(c.stateId || "")},${escapeCsv(c.branchId || "")},${c.age},${c.income},${c.creditScore},${c.tenureMonths},${f?.currentBalance ?? 0},${f?.numberOfProducts ?? 1},${f?.transactionsPerMonth ?? 0},${f?.engagementScore ?? 50},${escapeCsv(f?.predictedRiskLevel || "MEDIUM")},${f?.predictedChurnProb ?? 0.3}\n`);
+    const chunkLines: string[] = [];
+    for (const row of result.rows) {
+      chunkLines.push(
+        `${escapeCsv(row.customerId)},${escapeCsv(row.name)},${escapeCsv(row.city)},${escapeCsv(row.stateId || "")},${escapeCsv(row.branchId || "")},${row.age},${row.income},${row.creditScore},${row.tenureMonths},${row.currentBalance},${row.numberOfProducts},${row.transactionsPerMonth},${row.engagementScore},${escapeCsv(row.predictedRiskLevel)},${row.predictedChurnProb}\n`
+      );
+      if (chunkLines.length >= 500) {
+        res.write(chunkLines.join(""));
+        chunkLines.length = 0;
       }
-      recordCount += batch.length;
-      batch = [];
-    };
-
-    try {
-      const cursor = Customer.find(scoped.filter).lean().cursor({ batchSize: 500 });
-      for await (const doc of cursor) {
-        batch.push(doc);
-        if (batch.length >= 500) await flushBatch();
-      }
-      await flushBatch();
-    } catch (err) {
-      console.error("CSV export streaming failed:", err);
-      res.end();
-      return;
+    }
+    if (chunkLines.length > 0) {
+      res.write(chunkLines.join(""));
     }
 
     if (req.user) {
@@ -61,7 +73,7 @@ export const reportController = {
         role: req.user.role,
         action: "REPORT_EXPORTED",
         resource: "CustomerRiskReport.csv",
-        metadata: { scope: req.orgScope, filter: scoped.filter, recordCount }
+        metadata: { scope: req.orgScope, filter: scoped.filter, recordCount: result.rows.length }
       });
     }
 
